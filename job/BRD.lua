@@ -190,41 +190,49 @@ end
 --
 -- 楽器の持ち替え
 --
--- 普段はミラクルチアー (歌数+1)。歌の枠を増やす時だけダウルダヴラ (歌数+2)
--- に着替え、増やしたら戻す。判断は song_plan.want_instrument にある。
+-- 普段はミラクルチアー (歌数+1)、持っていなければギャッラルホルン。
+-- 歌の枠を増やす時だけダウルダヴラ (歌数+2) に着替え、増やしたら戻す。
+-- 判断は song_plan.want_instrument にある。
 --
 -- 枠が増えるのは「今かかっていない曲」を歌った時だけで、かかっている曲を
--- 歌い直しても増えも減りもしない。だから普段はミラクルチアーで歌えばよく、
+-- 歌い直しても増えも減りもしない。だから普段の楽器で歌えばよく、
 -- 逆に一度落とした枠はダウルダヴラを持ち直すまで戻らない
 
-local MIRACLE_CHEER_ID = 22249  -- ミラクルチアー
+-- 普段の楽器。先にある物ほど優先する。
+-- ギャッラルホルンは歌数+を持たないが、枠が埋まった後の歌い直しには
+-- 歌数は要らないので、ミラクルチアーが無ければこちらで歌う
+local KEEP_IDS = {
+    22249,         -- ミラクルチアー
+    18840, 18572,  -- ギャッラルホルン (Lv99)
+}
 -- ダウルダヴラ。歌数+2 の Lv99 だけを見る。歌数+1 の物はミラクルチアーと
 -- 同じ本数までしか載らないので、持ち替える意味がない
 local DAURDABLA_IDS = { 18839, 18571 }
 
 -- 持ち替えの対象。これ以外の物を着けている時は、自分で選んだものとして触らない
-local SWAP_TARGET = { [MIRACLE_CHEER_ID] = true }
+local SWAP_TARGET = {}
+for _, id in ipairs(KEEP_IDS) do SWAP_TARGET[id] = true end
 for _, id in ipairs(DAURDABLA_IDS) do SWAP_TARGET[id] = true end
 
--- 持っているダウルダヴラの item id。持っていなければ nil。
+-- ids のうち持っている最初の item id。持っていなければ nil。
 -- 維持したい本数がこれで決まる。毎 tick 全バッグを走査するのは重いので
 -- 覚えておき、装備を入れ替えた時に追随できるよう時々引き直す
-local GROW_RECHECK = 300
-local grow_id = nil  -- nil:まだ見ていない  false:持っていない
-local grow_id_at = 0
-local function grow_instrument_id()
+local OWNED_RECHECK = 300
+local owned_cache = {}  -- ids => { id = 持っている id か false, at = 引いた時刻 }
+local function owned_instrument_id(ids)
     local now = os.time()
-    if grow_id == nil or now - grow_id_at >= GROW_RECHECK then
-	grow_id = false
-	for _, id in ipairs(DAURDABLA_IDS) do
+    local c = owned_cache[ids]
+    if c == nil or now - c.at >= OWNED_RECHECK then
+	c = { id = false, at = now }
+	for _, id in ipairs(ids) do
 	    if ac_equip.search_equip_item(id) ~= nil then
-		grow_id = id
+		c.id = id
 		break
 	    end
 	end
-	grow_id_at = now
+	owned_cache[ids] = c
     end
-    return grow_id or nil
+    return c.id or nil
 end
 
 -- 今の楽器まわりの状況。get_items を何度も引かないよう、1 tick に1回作る。
@@ -239,7 +247,7 @@ end
 --   target   : 維持したい歌の本数
 --
 -- target を今着けている楽器で決めないのは、ダウルダヴラに持ち替えている間
--- だけ本数が増えると、ミラクルチアーに戻した時に一番下の曲が plan から
+-- だけ本数が増えると、普段の楽器に戻した時に一番下の曲が plan から
 -- 外れて、誰も残り時間を見ないまま切れる為。持ち替え先も込みで決めておけば
 -- 持ち替えても target は動かない
 local function instrument_state(player, held)
@@ -247,8 +255,8 @@ local function instrument_state(player, held)
     local swap = id ~= nil and SWAP_TARGET[id] ~= nil
     local clarion = has_clarion_call(player)
     -- 持ち替えないなら、今着けている楽器だけで決める
-    local keep = swap and MIRACLE_CHEER_ID or id
-    local grow = swap and grow_instrument_id() or nil
+    local keep = swap and owned_instrument_id(KEEP_IDS) or id
+    local grow = swap and owned_instrument_id(DAURDABLA_IDS) or nil
     return {
 	id = id,
 	swap = swap,
@@ -301,7 +309,7 @@ end
 -- 楽器の歌数で載る事になり、増やすつもりだった枠が増えない。
 --- filled : 自分が押さえている枠の数
 --- grow   : 枠を増やしてよいか。周囲に敵がいない間は増やさない
---- 戻り値: 選んだ楽器 ("daurdabla" | "miracle")。触らなかったなら nil
+--- 戻り値: 選んだ楽器 ("daurdabla" | "keep")。触らなかったなら nil
 local function instrument_tick(inst, filled, grow)
     if not inst.swap then
 	return nil
@@ -310,11 +318,11 @@ local function instrument_tick(inst, filled, grow)
     if want == nil then
 	want = grow
 	    and song_plan.want_instrument(filled, inst.keep_cap, inst.target)
-	    or "miracle"
+	    or "keep"
     end
     -- ダウルダヴラを持っていなければ普段の楽器のまま (歌数は増やせない)
-    local id = want == "daurdabla" and grow_instrument_id() or MIRACLE_CHEER_ID
-    if id ~= inst.id then
+    local id = want == "daurdabla" and inst.grow_id or inst.keep_id
+    if id ~= nil and id ~= inst.id then
 	ac_equip.equip_item("range", id)
     end
     return want

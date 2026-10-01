@@ -54,7 +54,7 @@ function M.max_songs(instrument_id, clarion_call)
 end
 
 -- 維持したい歌の本数。
----  keep_id      : 普段着ける楽器の item id (ミラクルチアー)
+---  keep_id      : 普段着ける楽器の item id (ミラクルチアーかギャッラルホルン)
 ---  grow_id      : 枠を増やす時だけ着ける楽器の item id (ダウルダヴラ)。
 ---                 持っていなければ nil
 ---  clarion_call : クラリオンコール中か
@@ -86,7 +86,7 @@ end
 
 -- クラリオンコールを使うか。
 ---  held    : 今かかっている歌の本数
----  keep_id : 普段着ける楽器の item id (ミラクルチアー)
+---  keep_id : 普段着ける楽器の item id (ミラクルチアーかギャッラルホルン)
 ---  grow_id : 枠を増やす時だけ着ける楽器の item id (ダウルダヴラ)。
 ---            持っていなければ nil
 ---
@@ -104,7 +104,8 @@ end
 --
 -- 歌の枠が増えるのは「今かかっていない曲」を歌った時だけで、増やせるのは
 -- その歌が着弾した瞬間の楽器の歌数まで。かかっている曲の歌い直しは枠を
--- 増やさないので、普段の楽器 (ミラクルチアー) のままでよい。
+-- 増やさないので、普段の楽器 (ミラクルチアー、無ければギャッラルホルン)
+-- のままでよい。
 -- つまりダウルダヴラが要るのは、普段の楽器で載る本数まで埋まっていて、
 -- まだ目標に届いていない間だけ。
 --
@@ -112,12 +113,12 @@ end
 ---  song_count : 自分が押さえている枠の数
 ---  keep_cap   : 普段の楽器で載る本数 (クラリオンコール中は1曲多い)
 ---  target     : 維持したい本数 (M.target_songs)
---- 戻り値: "daurdabla" | "miracle"
+--- 戻り値: "daurdabla" | "keep"
 function M.want_instrument(song_count, keep_cap, target)
     if keep_cap <= song_count and song_count < target then
 	return "daurdabla"
     end
-    return "miracle"
+    return "keep"
 end
 
 -- 維持する曲と、その残り秒を選ぶ。

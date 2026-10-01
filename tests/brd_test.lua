@@ -276,36 +276,36 @@ do
     -- ミラクルチアーで3曲、クラリオンコール中は4曲まで載る。
     -- 目標はダウルダヴラ込みの4曲
     local MIRACLE_CAP, CLARION_CAP, TARGET = 3, 4, 4
-    check("0曲", song_plan.want_instrument(0, MIRACLE_CAP, TARGET), "miracle")
-    check("2曲", song_plan.want_instrument(2, MIRACLE_CAP, TARGET), "miracle")
+    check("0曲", song_plan.want_instrument(0, MIRACLE_CAP, TARGET), "keep")
+    check("2曲", song_plan.want_instrument(2, MIRACLE_CAP, TARGET), "keep")
     check("3曲でダウルダヴラ",
 	  song_plan.want_instrument(3, MIRACLE_CAP, TARGET), "daurdabla")
     check("4曲でミラクルチアーに戻す",
-	  song_plan.want_instrument(4, MIRACLE_CAP, TARGET), "miracle")
+	  song_plan.want_instrument(4, MIRACLE_CAP, TARGET), "keep")
     -- ダウルダヴラを持っていない時のクラリオンコール中。目標の4曲は
     -- ミラクルチアーのまま載るので持ち替えない
     check("クラリオンコール中の3曲はミラクルチアー",
-	  song_plan.want_instrument(3, CLARION_CAP, TARGET), "miracle")
+	  song_plan.want_instrument(3, CLARION_CAP, TARGET), "keep")
     check("クラリオンコール中の4曲もミラクルチアー",
-	  song_plan.want_instrument(4, CLARION_CAP, TARGET), "miracle")
+	  song_plan.want_instrument(4, CLARION_CAP, TARGET), "keep")
     -- ダウルダヴラ + クラリオンコールの5曲。4曲目まではミラクルチアーで
     -- 載るので、持ち替えるのは5曲目を歌う時だけ
     local TARGET5 = 5
     check("5曲目まで3曲はミラクルチアー",
-	  song_plan.want_instrument(3, CLARION_CAP, TARGET5), "miracle")
+	  song_plan.want_instrument(3, CLARION_CAP, TARGET5), "keep")
     check("4曲でダウルダヴラ (5曲目を歌う)",
 	  song_plan.want_instrument(4, CLARION_CAP, TARGET5), "daurdabla")
     check("5曲でミラクルチアーに戻す",
-	  song_plan.want_instrument(5, CLARION_CAP, TARGET5), "miracle")
+	  song_plan.want_instrument(5, CLARION_CAP, TARGET5), "keep")
     -- クラリオンコールが切れた後。5曲乗ったままなら歌い直すだけなので
     -- ミラクルチアーでよい (かかっている曲の歌い直しは枠を使わない)
     check("クラリオンコール切れ後の5曲はミラクルチアー",
-	  song_plan.want_instrument(5, MIRACLE_CAP, TARGET5), "miracle")
+	  song_plan.want_instrument(5, MIRACLE_CAP, TARGET5), "keep")
     check("数え過ぎてもミラクルチアー",
-	  song_plan.want_instrument(6, MIRACLE_CAP, TARGET), "miracle")
+	  song_plan.want_instrument(6, MIRACLE_CAP, TARGET), "keep")
     -- ダウルダヴラを持っていなければ目標は3曲。持ち替えようとしない
     check("目標に届いていれば持ち替えない",
-	  song_plan.want_instrument(3, MIRACLE_CAP, 3), "miracle")
+	  song_plan.want_instrument(3, MIRACLE_CAP, 3), "keep")
 end
 
 print(("=== brd_test: %d NG"):format(ng))
