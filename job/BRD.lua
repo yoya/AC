@@ -429,10 +429,10 @@ local function plan_remains(plan)
 				  lacking_status(plan, status_of))
 end
 
--- 自分が押さえている歌の枠の数。plan の曲で、今かかっているものを数える。
+-- 自分が押さえている歌の枠の数。渡した曲のうち、今かかっているものを数える。
 -- ac_buff には他の詩人 (トラスト含む) の歌も並ぶので、そちらを数えると枠が
 -- 埋まって見えて、ダウルダヴラに持ち替えられず4曲目を足せなくなる。
--- 歌の枠は詩人ごとに別なので、数えるのは自分の plan の分だけでよい
+-- 歌の枠は詩人ごとに別なので、数えるのは自分の歌う曲 (SONG_PLANS) だけでよい
 local function filled_slots(remains)
     local n = 0
     for _, r in ipairs(remains) do
@@ -448,12 +448,33 @@ end
 -- 下にある「今かかっている曲」が消えて、誰も歌い直さないまま切れる。
 -- 維持したい本数が今かかっている本数を下回らないので、楽器の状況は
 -- 全曲の残りを出した後でないと作れない
+--
+-- 枠の数は今の plan ではなく、全 plan の曲で数える。attack と safety が
+-- 入れ替わった直後は前の plan の曲が枠を埋めているのに、今の plan だけ
+-- 数えると空きに見え、ダウルダヴラに持ち替えて枠を増やしに行ってしまう。
+-- USE_MEMBER_LACK の間は、範囲内のメンバーに欠けている曲もここで空きに数える
+-- (plan_remains が 0 にする) ので、全員に載り切るまで枠を増やしに行く。
+-- 戻り値: 楽器まわり, 維持する曲, その残り秒, 押さえている枠の数
+local ALL_SONGS = {}
+do
+    local seen = {}
+    for _, plan in ipairs({ SONG_PLANS.attack, SONG_PLANS.safety }) do
+	for _, name in ipairs(plan) do
+	    if not seen[name] then
+		seen[name] = true
+		table.insert(ALL_SONGS, name)
+	    end
+	end
+    end
+end
+
 local function song_state(player)
     local full = current_plan()
     local full_remains = plan_remains(full)
-    local inst = instrument_state(player, filled_slots(full_remains))
+    local filled = filled_slots(plan_remains(ALL_SONGS))
+    local inst = instrument_state(player, filled)
     local plan, remains = song_plan.keep_plan(full, full_remains, inst.target)
-    return inst, plan, remains
+    return inst, plan, remains, filled
 end
 
 -- status_id の実測の、本数と一番短い残り。self_remains は降順なので末尾が最短
@@ -565,8 +586,7 @@ local function song_tick(player)
     -- もう一度歌ってしまう
     local waiting = waiting_song()
     local enemy = enemy_near(player)
-    local inst, plan, remains = song_state(player)
-    local filled = filled_slots(remains)
+    local inst, plan, remains, filled = song_state(player)
     -- 楽器は歌っていない間も見る (着弾したら普段の楽器に戻す為)
     local want = instrument_tick(inst, filled, enemy)
     if waiting then
@@ -633,7 +653,7 @@ end
 -- 判断に使っている値をそのまま出す。USE_MEMBER_LACK を有効にしてよいか、
 -- 換算定数がずれていないかを、実機で確かめる為の窓口でもある
 function M.show_song(player, arg)
-    local inst, plan, remains = song_state(player)
+    local inst, plan, remains, filled = song_state(player)
     local status_of = get_song_status_by_name()
     local now = os.time()
     io_chat.set_next_color(5)
@@ -656,7 +676,6 @@ function M.show_song(player, arg)
 		       or (res_name.item_ja(inst.id).."("..inst.id..")"),
 		   tostring(inst.clarion), inst.target,
 		   #SONG_PLANS[plan_key], #plan)
-    local filled = filled_slots(remains)
     io_chat.printf("押さえている枠:%d 普段の楽器で載る本数:%d 着けたい楽器:%s",
 		   filled, inst.keep_cap,
 		   song_plan.want_instrument(filled, inst.keep_cap, inst.target))
