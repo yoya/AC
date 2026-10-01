@@ -6,6 +6,11 @@ local role_Healer = require 'role/Healer'
 local role_Melee = require 'role/Melee'
 local role_Sorcerer = require 'role/Sorcerer'
 local ac_party = require 'ac/party'
+local ac_buff = require 'ac/buff'
+local ac_equip = require 'ac/equip'
+local command = require 'command'
+local acmob = require 'mob'
+local res = require 'resources'
 
 local pstatus = require 'player_status'
 
@@ -29,7 +34,6 @@ M.main_job_prob_table = {
     --{ 100, 150, 'input /ma リフレシュIII <p2>', 4 },
     --{ 100, 150, 'input /ma リフレシュIII <p3>', 4 },
     --{ 100, 180, 'input /ma エンサンダーII <me>', 4 },
-    { 100, 180, 'input /ma エンサンダーI <me>', 4 },
     -- { 100, 180, 'input /ma エンストーンII <me>', 4 },
     { 100, 180*3, 'input /ma ヘイストII <me>', 3 },
     { 100, 180, 'input /ma ヘイストII <p1>', 3 },
@@ -108,6 +112,140 @@ local function convert_tick(player)
 		  task.new_task('input /ja コンバート <me>', 0, 2, 10, false))
 end
 
+-- エン系。残りが切れかけたら唱え、詠唱中だけ強化スキル装束に着替える
+local ENSPELL_COMMAND = '//rdm enspell'
+-- 属性 (res/elements の id) => エン系の名前と status id (I, II)。
+-- 弱点表 (role/Sorcerer の weak_magic_table) の魔法名は 'エン' を付ければエン系名になる
+local ENSPELL_BY_ELEMENT = {
+    [0] = { name = 'エンファイア', sids = { 94, 277 } },
+    [1] = { name = 'エンブリザド', sids = { 95, 278 } },
+    [2] = { name = 'エンエアロ',   sids = { 96, 279 } },
+    [3] = { name = 'エンストーン', sids = { 97, 280 } },
+    [4] = { name = 'エンサンダー', sids = { 98, 281 } },
+    [5] = { name = 'エンウォータ', sids = { 99, 282 } },
+}
+local ENSPELL_DEFAULT_ELEMENT = 4  -- 弱点も天気の属性も無い時
+local ENSPELL_REMAIN_MIN = 60  -- 残りがこれ未満ならかけ直す
+local ENSPELL_PENDING_MAX = 10 -- これだけ待って着弾しなければ中断とみなす
+local ENSPELL_ENEMY_RANGE = 50 -- 戦闘外はこの距離に敵が居る時だけ唱える (BRD の歌と同じ)
+
+-- 着弾待ち。{ at = 唱えた時刻, element = 唱えた属性, remain = 唱えた時のその属性の残り秒 }
+local enspell_pending = nil
+
+-- element のエン系の一番長い残り秒。かかっていなければ 0、分からなければ nil
+local function enspell_remain(element)
+    if ac_buff.self_updated_at == nil then
+	return nil
+    end
+    local max = 0
+    for _, sid in ipairs(ENSPELL_BY_ELEMENT[element].sids) do
+	for _, r in ipairs(ac_buff.self_remains(sid) or {}) do
+	    if r > max then
+		max = r
+	    end
+	end
+    end
+    return max
+end
+
+-- 今かかっているエン系の属性と残り秒。かかっていなければ nil, 0
+local function enspell_current()
+    local element, max = nil, 0
+    for e in pairs(ENSPELL_BY_ELEMENT) do
+	local r = enspell_remain(e) or 0
+	if r > max then
+	    element, max = e, r
+	end
+    end
+    return element, max
+end
+
+-- ターゲットの弱点の属性。分からなければ nil
+local function enspell_weak_element()
+    local mob = windower.ffxi.get_mob_by_target("t")
+    local weak = mob ~= nil and role_Sorcerer.weak_magic_table[mob.name] or nil
+    if weak == nil then
+	return nil
+    end
+    for e, ensp in pairs(ENSPELL_BY_ELEMENT) do
+	if ensp.name == 'エン'..weak[1] then
+	    return e
+	end
+    end
+    return nil
+end
+
+-- 唱える属性。弱点 > 天気 > 既定
+local function enspell_element()
+    local e = enspell_weak_element()
+    if e ~= nil then
+	return e
+    end
+    local info = windower.ffxi.get_info()
+    local weather = info ~= nil and res.weather[info.weather] or nil
+    if weather ~= nil and ENSPELL_BY_ELEMENT[weather.element] ~= nil then
+	return weather.element
+    end
+    return ENSPELL_DEFAULT_ELEMENT
+end
+
+local function enemy_near(player)
+    if player.status == pstatus.ENGAGED then
+	return true
+    end
+    local me = windower.ffxi.get_mob_by_target("me")
+    if me == nil or me.x == nil then
+	return false
+    end
+    for _, mob in pairs(windower.ffxi.get_mob_array()) do
+	if acmob.is_enemy(mob) and mob.x ~= nil and
+	    acmob.distance(mob, me) <= ENSPELL_ENEMY_RANGE then
+	    return true
+	end
+    end
+    return false
+end
+
+-- task がコマンドを送る時に呼ばれる。属性はここで決める (積んだ後で
+-- ターゲットが替わる事があるので)。唱えてから着替える。
+-- 強化スキルは詠唱完了時に効くので、詠唱中に着け終われば間に合う。
+-- main/sub も替えるので TP は消える
+local function enspell_sent()
+    local element = enspell_element()
+    command.send('input /ma '..ENSPELL_BY_ELEMENT[element].name..' <me>')
+    enspell_pending = { at = os.time(), element = element,
+			remain = enspell_remain(element) or 0 }
+    ac_equip.equip_item_by_priority_tree(M.enhance_equip)
+end
+
+task.add_command_handler(ENSPELL_COMMAND, enspell_sent)
+
+local function enspell_tick(player)
+    if enspell_pending ~= nil then
+	local remain = enspell_remain(enspell_pending.element)
+	local landed = remain ~= nil and remain > enspell_pending.remain
+	if landed or os.time() - enspell_pending.at >= ENSPELL_PENDING_MAX then
+	    enspell_pending = nil
+	    ac_equip.equip_item_by_priority_tree(M.attack_equip)
+	end
+	return
+    end
+    -- command, delay, duration, period, eachfight
+    local t = task.new_task(ENSPELL_COMMAND, 0, 4, 10, false)
+    if (player.status ~= pstatus.IDLE and player.status ~= pstatus.ENGAGED) or
+	not enemy_near(player) or ac_buff.self_updated_at == nil then
+	task.remove_task(task.PRIORITY_LOW, t)
+	return
+    end
+    -- 切れかけ、または弱点が分かっていて今の属性と違う時に唱える。
+    -- 天気で選んだ属性は、天気が変わる度に唱え直さないよう切り替えの理由にしない
+    local current, remain = enspell_current()
+    local weak = enspell_weak_element()
+    if remain < ENSPELL_REMAIN_MIN or (weak ~= nil and weak ~= current) then
+	task.set_task(task.PRIORITY_LOW, t)
+    end
+end
+
 function M.invoke_magick_buff(player, magic, onoff, duration, need_mp)
     -- 間隔90固定なのどうにしかする
     M.invoke_magick_debuff(player, magic, onoff, duration, need_mp)
@@ -129,6 +267,7 @@ end
 
 function M.main_tick(player)
     convert_tick(player)
+    enspell_tick(player)
     if role_Melee.main_tick ~= nil then
 	role_Melee.main_tick(player)
     end
@@ -199,6 +338,7 @@ M.attack_equip = {
     },
     head = {
 	23732, -- マリグナスシャポー
+	
     },
     body = {
 	23156, -- ＬＴサヨン+2 - 命54攻54魔命54魔攻49 被ダメ-13#
