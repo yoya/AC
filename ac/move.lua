@@ -616,8 +616,7 @@ function auto_move_to(zone_id, destTable, route_table)
         end
     else
 	for i, dest in ipairs(destTable) do
-	    io_chat.set_next_color(6) -- 緑
-	    io_chat.print("["..i.."] dest: "..dest)
+	    local label = dest
 	    local reverse
 	    if dest:sub(1,1) == '-' then
 		dest = dest:sub(2)
@@ -625,6 +624,12 @@ function auto_move_to(zone_id, destTable, route_table)
 	    else
 		reverse = false
 	    end
+	    local route = route_table and route_table[dest]
+	    if route ~= nil and route[1] ~= nil and route[1].desc then
+		label = label.." "..route[1].desc
+	    end
+	    io_chat.set_next_color(6) -- 緑
+	    io_chat.print("["..i.."] dest: "..label)
 	    local next_dest = destTable[i+1]
 	    _auto_move_to(zone_id, dest, route_table, reverse, next_dest)
 	end
