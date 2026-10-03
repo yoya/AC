@@ -4,6 +4,7 @@ local M = {}
 
 local res = require('resources')
 local io_chat = require 'io/chat'
+local control = require 'control'
 
 local jobs = res.jobs
 
@@ -50,6 +51,8 @@ end
 M.leader_enemy_index = nil
 M.leader_enemy_id = nil
 local leader_enemy_at = 0
+-- 古くなったことを 1 度だけ報せる為。毎 tick 出すと埋もれる
+local leader_enemy_stale_logged = false
 
 -- これより古い情報は使わない。リーダーが落ちた時に古い敵を掴み続けない為
 local LEADER_ENEMY_FRESH_SEC = 10
@@ -58,17 +61,31 @@ local LEADER_ENEMY_FRESH_SEC = 10
 function M.set_leader_enemy(source, index, id)
     local leader = M.leader_mob()
     if leader == nil or leader.name ~= source then
+	if control.debug then
+	    io_chat.printf("ac/party.set_leader_enemy: 捨てる source=%s leader=%s index=%s id=%s",
+			   tostring(source), leader ~= nil and tostring(leader.name) or "nil",
+			   tostring(index), tostring(id))
+	end
 	return  -- 同じマシンの別窓。パーティのリーダーではない
     end
     M.leader_enemy_index = index
     M.leader_enemy_id = id
     leader_enemy_at = os.time()
+    leader_enemy_stale_logged = false
 end
 
 -- リーダーの交戦相手の index, id。分からなければ nil
 function M.get_leader_enemy()
-    if M.leader_enemy_index == nil or M.leader_enemy_index == 0 or
-	os.time() - leader_enemy_at > LEADER_ENEMY_FRESH_SEC then
+    if M.leader_enemy_index == nil or M.leader_enemy_index == 0 then
+	return nil
+    end
+    if os.time() - leader_enemy_at > LEADER_ENEMY_FRESH_SEC then
+	if control.debug and not leader_enemy_stale_logged then
+	    io_chat.printf("ac/party.get_leader_enemy: 古い index=%s id=%s 経過=%d秒",
+			   tostring(M.leader_enemy_index), tostring(M.leader_enemy_id),
+			   os.time() - leader_enemy_at)
+	    leader_enemy_stale_logged = true
+	end
 	return nil
     end
     return M.leader_enemy_index, M.leader_enemy_id

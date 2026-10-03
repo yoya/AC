@@ -408,6 +408,9 @@ function M.reset_move()
     end
 end
 
+-- control.attack が変わった時だけ報せる為。毎 tick 出すと埋もれる
+local last_attack = nil
+
 function M.tick_idle(player, me)
     if not player then
         return
@@ -425,6 +428,10 @@ function M.tick_idle(player, me)
     remember_leader(leader)
     sync_mount(player, leader)
     local joinable = can_join_battle(player.item_level)
+    if control.debug and control.attack ~= last_attack then
+        io_chat.printf("tick_idle: control.attack=%s", tostring(control.attack))
+        last_attack = control.attack
+    end
     local enemy = nil
     if joinable and control.attack then
         enemy = search_enemy(leader, me_pos)
