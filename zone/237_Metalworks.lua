@@ -4,12 +4,17 @@ local M = { id = 237 }
 
 M.routes = {
     -- #1
+    pres = {
+	{x=45,y=-18,z=-14,desc="大統領オフィス"}, {x=66,y=-1},
+	{x=92,y=0,z=-19.5}, {touch="Door:President's Office"},
+	
+    },
     naji = { -- 総統府 Naji
-	{x=45,y=-18,z=-14}, {x=64.3,y=-4.3,z=-14},
+	{x=45,y=-18,z=-14,desc="Naji"}, {x=64.3,y=-4.3,z=-14},
 	{touch="Naji"}
     },
     iron = { -- 総統府 Iron Eater
-	{x=45,y=-18,z=-14}, {x=66,y=-1},
+	{x=45,y=-18,z=-14,desc="Iron Eater"}, {x=66,y=-1},
 	{x=90.4,y=1.4,z=-19.5}, {touch="Iron Eater"}
     },
     cid = {
@@ -34,7 +39,7 @@ M.essential_points = {
 }
 
 M.automatic_routes = {
-    -- hp1 = { route="naji", contents="Mission" },
+    hp1 = { route="naji", contents="Mission" },
 }
 
 

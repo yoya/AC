@@ -21,9 +21,17 @@ M.routes = {
 	{x=-177,y=13}, {x=-184,y=-14}, {x=-194,y=-20},
 	{x=-203,y=-20}, {}
     },
+    drake = {
+	{x=20.5,y=3.6,z=0,desc="[H-6]Drake Fang(バストゥークM)"},
+	{x=-26,y=5}, {x=-29,y=8},
+	{x=-31,y=16}, {x=-33,y=19}, {x=-55,y=20},
+	-- はじめの十字路
+	{x=-59,y=24}, {x=-63,y=51}, {x=-69,y=57},
+	{x=-75,y=59,d=1}, {touch="Drake Fang"}
+    },
     -- from_bas
     dirt = {
-	{x=20.5,y=3.6,z=0,desc="[K-9] Distured Dirt (エンブリオ)"},
+	{x=20.5,y=3.6,z=0,desc="[K-9]Distured Dirt(エンブリオ)"},
 	{x=-26,y=5}, {x=-29,y=8},
 	{x=-31,y=16}, {x=-33,y=19}, {x=-55,y=20},
 	-- はじめの十字路
@@ -67,8 +75,10 @@ M.routes = {
 }
 
 M.essential_points = {
+    entrance = {x=20.5,y=5.1,z=0},
     book = {x=-10,y=6,z=0},
-    from_bas = {x=20.5,y=3.6,z=0},
+    -- x={20.5,y=(3.6,5.1),z=0}
+    from_bas = {x=20.5,y=4.3,z=0},
 }
 
 M.automatic_routes = {

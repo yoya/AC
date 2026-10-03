@@ -21,8 +21,10 @@ M.essential_points = {
 }
 
 M.automatic_routes = {
-    hp_1 = { route="foot_of_stairs" },
-    -- hp_1 = { route="gilga" },
+    hp_1 = {
+	{ route="foot_of_stairs" },
+	{ route="gilga", contents="Mission" },
+    },
 }
 
 return M
