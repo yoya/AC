@@ -496,6 +496,9 @@ end
 
 -- task がコマンドを送る時に呼ばれる。ここが「歌い始めた瞬間」なので、
 -- 着弾の判定に使う実測はここで取り直す。
+-- 歌の装束は送ってから着る。効果は歌い終わった時の装備で決まるので、
+-- 詠唱中に着け終われば間に合う (RDM のエン系と同じ)。
+-- 戻すのは waiting_song が着弾/中断を判定した時。
 -- 積んだ歌と違う曲が出て来る事がある (待っている間に諦めた後で task の
 -- キューから出て来た時) ので、送った曲でそのまま作り直す
 local function song_sent(song_name)
@@ -511,6 +514,9 @@ local function song_sent(song_name)
 		    at = os.time(), sent = true, want = want }
     end
     command.send("input /song "..song_name.." <me>")
+    if pending ~= nil then
+	ac_equip.equip_item_by_priority_tree(M.song_equip)
+    end
 end
 
 task.add_command_handler(SONG_COMMAND, song_sent)
@@ -532,12 +538,14 @@ local function waiting_song()
     if count > pending.count or min > pending.min then
 	my_song[pending.name] = now  -- 着弾した。歌った時刻はここで記録する
 	pending = nil
+	ac_equip.equip_item_by_priority_tree(M.attack_equip)
 	return false
     end
     if now - pending.at >= PENDING_MAX then
 	-- 中断されたらしい。歌った事にはしないので、この曲は残りの実測どおり
 	-- 「切れかけ」のまま見え、次の tick で歌い直される
 	pending = nil
+	ac_equip.equip_item_by_priority_tree(M.attack_equip)
 	return false
     end
     return true
@@ -780,9 +788,9 @@ M.attack_equip = {
 
 M.song_equip = {
     neck = {
-	--26033, -- 月虹の呼び子+1
-	--26016, -- インカンタートルク
-	--26032, -- 月虹の呼び子
+	26033, -- 月虹の呼び子+1
+	26016, -- インカンタートルク
+	26032, -- 月虹の呼び子
     },
 }
 
