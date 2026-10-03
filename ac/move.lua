@@ -254,12 +254,17 @@ end
 
 function M.action_touch(name)
     M.wait_for_mob_by_name(name)
-    -- ターゲットを合わせる
-    if not io_net.target_by_mob_name(name) then
+    -- ターゲットを合わせる。0x058 は効かないことがあるので、合うまで tab で
+    -- 回す。合わないまま enter を押すと一番近い別のキャラを touch してしまう
+    local mob = io_net.find_mob_by_name(name)
+    if mob == nil then
 	io_chat.errorf("ac/move.action_touch not found:%s)", name)
 	return false
     end
-    coroutine.sleep(0.2)
+    if not io_net.target_by_mob_ex(mob, function() return M.auto end) then
+	io_chat.errorf("ac/move.action_touch cannot target:%s", name)
+	return false
+    end
     utils.target_lockon(true) -- ロックする
     coroutine.sleep(0.2)
     push_keys({"enter"})  -- 無駄打ち

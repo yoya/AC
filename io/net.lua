@@ -73,10 +73,12 @@ end
 -- 対象がターゲット不能になると無限に押し続けるので上限を設ける。
 local TARGET_RETRY_MAX = 20  -- 約 0.7 秒 x 20 = 14 秒
 
-M.target_by_mob_ex = function(mob)
+-- running: 続けてよいかを返す関数。省くと control.auto を見る
+M.target_by_mob_ex = function(mob, running)
+    running = running or function() return control.auto end
     M.target_by_mob(mob)
     local retry = 0
-    while control.auto do
+    while running() do
 	retry = retry + 1
 	if retry > TARGET_RETRY_MAX then
 	    io_chat.warnf("target_by_mob_ex: %s を掴めないので諦める",
@@ -103,10 +105,34 @@ M.target_by_mob_ex = function(mob)
     return false
 end
 
-M.target_by_mob_name = function(name)
-    local mob = windower.ffxi.get_mob_by_name(name)
+-- get_mob_by_name は同名の先頭を返すだけで、ターゲット不能な同名の
+-- エンティティを掴むことがある。同名の中からターゲット可能で一番近いものを選ぶ。
+M.find_mob_by_name = function(name)
+    local mob = nil
+    local count = 0
+    for _, m in pairs(windower.ffxi.get_mob_array()) do
+	if m.name == name then
+	    count = count + 1
+	    if control.debug then
+		io_chat.printf("io/net.find_mob_by_name: %s idx:%d valid:%s dist:%.1f",
+			       name, m.index, tostring(m.valid_target),
+			       math.sqrt(m.distance))
+	    end
+	    if m.valid_target and (mob == nil or m.distance < mob.distance) then
+		mob = m
+	    end
+	end
+    end
     if mob == nil then
-	print("io/net.target_by_mob_name mob == nil name:"..name)
+	print("io/net.find_mob_by_name no valid target name:"..name..
+	      " (同名 "..count.." 体)")
+    end
+    return mob
+end
+
+M.target_by_mob_name = function(name)
+    local mob = M.find_mob_by_name(name)
+    if mob == nil then
 	return false
     end
     return M.target_by_mob(mob)
