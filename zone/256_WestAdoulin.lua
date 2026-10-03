@@ -154,7 +154,7 @@ M.essential_points = {
     wp_inv = {x=91.5,y=-49,z=-0.2},
     hp_2_M = {x=31,y=-163,z=0},
     -- x=(-2.3, 7.7), y=(-147.1, -141.6), z={-0.7,0.7}
-    moghouse = {x=2.7,y=-145,z=-0.7,d=7},
+    moghouse = {x=2.7,y=-145,z=-0.7,d=5},
 }
 
 M.automatic_routes = {
