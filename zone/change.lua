@@ -40,6 +40,10 @@ M.auto_move_seq = 0
 M.prev_zone = nil
 M.prev_pos = nil
 
+-- ゾーンイン完了 (0x011) を待っている自動移動の起動世代。待っていなければ nil。
+-- 待っている間の座標の跳びは読み込みによるもので、ワープではない
+M.zone_in_wait_seq = nil
+
 -- キャラを切り替えてもアドオンは動き続けるので、ログアウトで状態を捨てる。
 -- 残っていると、次のログインが前のキャラと同じゾーンだった時に、同一ゾーン
 -- 内の遷移 (モグハウスの出入り) と区別できなくなる
@@ -47,6 +51,7 @@ function M.logout()
     M.current_zone = nil
     M.prev_zone = nil
     M.prev_pos = nil
+    M.zone_in_wait_seq = nil
     zonein.reset()
     reset_role_move()
 end
@@ -269,8 +274,14 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
     local settle_sec = SETTLE_SEC
     local move_check_sec = MOVE_CHECK_SEC
     if wait_zone_in then
+	-- 待っている間はワープ検出を止める (warp_handler)
+	M.zone_in_wait_seq = seq
+	local done = zonein.wait_done(started_at, is_current)
+	if M.zone_in_wait_seq == seq then
+	    M.zone_in_wait_seq = nil
+	end
 	-- 時間切れも、新しいゾーン移動での中断も、待った側は何もしない
-	if not zonein.wait_done(started_at, is_current) then
+	if not done then
 	    return
 	end
     else
@@ -436,6 +447,13 @@ end
 function M.warp_handler(zone, pos, prev_pos, dist)
     print("zone/change:warp " .. zone .. ":" .. pos_str(pos) .. " << " ..
 	  pos_str(prev_pos) .. " dist:" ..  math.round(dist, 2))
+    -- モグハウスの出入りは zone change と、読み込み中の座標の跳びによる
+    -- warp の両方で来る。warp 側が起動すると、0x011 を待っている zone change
+    -- 側の起動を捨てた上で、読み込み中に座標を見て自動移動を見送る事がある
+    if M.zone_in_wait_seq ~= nil then
+	print("zone/change: ゾーンイン待ち中なのでワープとして扱わない")
+	return
+    end
     task.all_clear()
     reset_role_move()
     local zone_object = aczone.zone_table[zone]
