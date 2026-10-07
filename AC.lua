@@ -530,14 +530,43 @@ function argument_means_on(s)
     return nil
 end
 
+-- 同じ PC の複数キャラが同時にゾーンインすると、背景が出ないまま固まって
+-- POL ごと落ちる事がある。発動をこの秒数ずつずらす
+local WARP_STAGGER_SEC = 2
+
 function M.warp_with_equip(arg, delay)
     task.all_clear()
     local player = windower.ffxi.get_player()
+    -- 何番目に飛ぶか。フォロワーを名前順に並べ、リーダーは最後。
+    -- 戦闘中に先にリーダーが抜けると、回復フェイスもいなくなり、残った
+    -- フォロワーが死ぬ。どのキャラでも同じ順になるよう、自分のスロット
+    -- 位置 (p0 は常に自分) ではなく名前で決める。フェイスは数えない
+    local am_leader = iam_leader() -- ac_party.leader_id もここで更新される
+    local party = windower.ffxi.get_party()
+    local followers = {}
+    for i = 0, 5 do
+	local member = party["p"..i]
+	if member ~= nil and member.name ~= nil and
+	    not (member.mob ~= nil and member.mob.is_npc) and
+	    not (member.mob ~= nil and member.mob.id == ac_party.leader_id) then
+	    table.insert(followers, member.name)
+	end
+    end
+    table.sort(followers)
+    local order = #followers -- リーダー
+    if not am_leader then
+	for i, name in ipairs(followers) do
+	    if name == player.name then
+		order = i - 1
+	    end
+	end
+    end
+    local stagger = order * WARP_STAGGER_SEC
     if arg == 'warp' then
 	if player.main_job == "BLM" or player.sub_job == "BLM" and
 	    100 <= player.vitals.mp then
-	    io_chat.print("### 魔法ワープ", arg)
-	    task.set_task_simple('input /ma デジョン <me>', 0, 5)
+	    io_chat.print("### 魔法ワープ", arg, stagger.."秒後")
+	    task.set_task_simple('input /ma デジョン <me>', stagger, 5)
 	    return
 	end
     end
@@ -557,9 +586,10 @@ function M.warp_with_equip(arg, delay)
 	    item_id = 26178
 	end
 	task.all_clear()
-	io_chat.info(item_name..delay.."秒前")
+	io_chat.info(item_name..(delay + stagger).."秒前")
 	local slot_right_ring = 14
-	acitem.use_equip_item(slot_right_ring, item_id, item_name, delay)
+	acitem.use_equip_item(slot_right_ring, item_id, item_name,
+			      delay + stagger)
     else
 	print("Unknown arg:", arg)
     end
