@@ -18,6 +18,9 @@ local control = require 'control'
 -- 「ゾーンインしていない」ではない
 M.done_at = nil
 
+-- 最後に 'zone change' イベント (読み込みの開始) を受けた時刻
+M.changed_at = nil
+
 -- 完了を待つ上限。読み込みが遅い環境でも足りるよう長めに取る。
 -- ここを超えるという事は 0x011 を観測できていないという事なので、
 -- 黙って動き出さずに警告を出して止まる (走って固まる方が高くつく)
@@ -33,6 +36,28 @@ local READY_SEC = 3
 
 function M.reset()
     M.done_at = nil
+    M.changed_at = nil
+end
+
+-- 'zone change' イベントから呼ぶ
+function M.notify_change()
+    M.changed_at = os.time()
+end
+
+-- ゾーン移動の読み込み中か。0x011 から READY_SEC 経つまでを読み込み中とする。
+-- 0x011 を取り逃しても止まりっぱなしにならないよう、WAIT_MAX_SEC で諦める
+function M.is_loading()
+    if M.changed_at == nil then
+	return false
+    end
+    local now = os.time()
+    if now - M.changed_at > WAIT_MAX_SEC then
+	return false
+    end
+    if M.done_at == nil or M.done_at < M.changed_at - GRACE_SEC then
+	return true
+    end
+    return now - M.done_at < READY_SEC
 end
 
 -- outgoing/chunk の 0x011 から呼ぶ

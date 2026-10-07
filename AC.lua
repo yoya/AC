@@ -383,6 +383,12 @@ function tick_serial()
     aczone.tick(player)
     contents.tick(player)
     task.tick()
+    -- 読み込み中に走ったり装備・魔法を出すと、背景が出ないまま操作不能に
+    -- なり、POL ごと落ちる事がある。warp_handler_tick は座標の跳びを
+    -- 追い続ける必要があるので、この手前までは回す
+    if zonein.is_loading() then
+        return
+    end
     if not control.auto then
         return
     end
@@ -1376,6 +1382,7 @@ end)
 
 --- ゾーンが変わったらリーダーだけ停止する
 windower.register_event('zone change', function(zone, prev_zone)
+    zonein.notify_change()
     ac_record.record_char()
     ac_record.record_spells()
     ac_stat.init()
