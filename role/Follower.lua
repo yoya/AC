@@ -360,6 +360,26 @@ local search_enemy = function(leader, me_pos)
     })
 end
 
+-- 上の探し方で見つからないのに、すぐ近くでリーダーが戦っている時の最後の手。
+-- クライアントの <bt> に任せてタゲを合わせ、掴めた <t> を交戦相手にする
+local target_bt = function(leader, me_pos)
+    if leader.status ~= pstatus.ENGAGED then
+        return nil
+    end
+    local dx = leader.x - me_pos.x
+    local dy = leader.y - me_pos.y
+    if math.sqrt(dx*dx + dy*dy) > JOIN_BATTLE_RANGE then
+        return nil
+    end
+    command.send('input /target <bt>')
+    coroutine.sleep(0.3)  -- <t> に反映されるまで待つ
+    local mob = windower.ffxi.get_mob_by_target("t")
+    if mob == nil or not acmob.is_mob_attackable(mob) then
+        return nil
+    end
+    return mob
+end
+
 -- 決めた敵に交戦する。間合いを詰めるのは交戦した後
 local attack_enemy = function(mob, item_level)
     ac_move.want_stop()
@@ -367,14 +387,14 @@ local attack_enemy = function(mob, item_level)
         if control.debug then
             io_chat.printf("attack_enemy: %s ターゲットを掴めない", mob.name)
         end
-        return  -- 掴めていない。撃つと味方を殴りに行く
+        return "want失敗"  -- 掴めていない。撃つと味方を殴りに行く
     end
     if item_level < 119 and mob.hpp >= 100 then
         if control.debug then
             io_chat.printf("attack_enemy: %s hpp=%d item_level=%d のため待機",
                 mob.name, mob.hpp, item_level)
         end
-        return  -- 装備が薄いので、リーダーが削るまで待つ
+        return "IL待機"  -- 装備が薄いので、リーダーが削るまで待つ
     end
     -- /attack は距離に関係なく通る。近接の間合いまで詰めてから撃っていた頃は、
     -- 到着するまでの 1〜2 tick 参戦できなかった。掴めた時点で撃つ
@@ -384,7 +404,7 @@ local attack_enemy = function(mob, item_level)
     -- ENGAGED になり、間合いは battle/melee.tick_approach_enemy が詰める
     local me = windower.ffxi.get_mob_by_target("me")
     if me == nil or me.x == nil then
-        return
+        return "attack送信"
     end
     local dx = mob.x - me.x
     local dy = mob.y - me.y
@@ -392,6 +412,22 @@ local attack_enemy = function(mob, item_level)
         turn_to_pos(me.x, me.y, mob.x, mob.y)
         ac_move.want_run(dx, dy)
     end
+    return "attack送信"
+end
+
+-- 敵が決まっているのに非戦闘のまま続く tick 数。同じ敵の間だけ数える
+local stuck_mob_id = nil
+local stuck_count = 0
+-- これだけ続いたら <bt> でタゲを合わせ直す
+local STUCK_RETRY_BT = 2
+
+local count_stuck = function(mob)
+    if mob.id ~= stuck_mob_id then
+        stuck_mob_id = mob.id
+        stuck_count = 0
+    end
+    stuck_count = stuck_count + 1
+    return stuck_count
 end
 
 -- ゾーン移動やワープをまたぐと、覚えている座標は別の場所を指す。そこへ
@@ -434,7 +470,7 @@ function M.tick_idle(player, me)
     end
     local enemy = nil
     if joinable and control.attack then
-        enemy = search_enemy(leader, me_pos)
+        enemy = search_enemy(leader, me_pos) or target_bt(leader, me_pos)
     end
     if enemy ~= nil then
         -- 交戦相手が決まったら移動は敵基準にする。リーダーと敵の両方を
@@ -451,7 +487,14 @@ function M.tick_idle(player, me)
     -- ワープギミックは attack が off でも追随する
     follow_warp_gimmick(leader)
     if enemy ~= nil then
-        attack_enemy(enemy, player.item_level)
+        local reason = attack_enemy(enemy, player.item_level)
+        -- 見つけた敵に撃っても交戦にならない (掴めない等) 時は、クライアントの
+        -- <bt> でタゲを合わせ直して撃つ。IL待機はわざと待っているので除く
+        if count_stuck(enemy) >= STUCK_RETRY_BT and
+            reason ~= "IL待機" and target_bt(leader, me_pos) ~= nil then
+            command.send('input /attack <t>')
+            task.reset_by_fight()
+        end
         acprob.clear_prob_recast_time()
     else
         ac_target.clear()
