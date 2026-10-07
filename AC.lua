@@ -891,14 +891,6 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    local onoff = argument_means_on(arg2)
 	    control.automove = onoff
 	    io_chat.info("ac control automove "..tostring(control.automove))
-	elseif arg1 == 'debug' then
-	    if  arg2 ~= nil then
-		local onoff = argument_means_on(arg2)
-		control.debug = onoff
-		io_chat.info("ac control debug "..tostring(control.debug))
-	    else
-		io_chat.error("ac control debug {on|off}")
-	    end
 	elseif arg1 == 'provoke' then
 	    if arg2 ~= nil and tonumber(arg2) ~= nil then
 		control.provoke = tonumber(arg2)
@@ -912,40 +904,13 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    io_chat.error("ac control automove | debug | provoke | wstp")
 	end
     elseif subcommand == 'debug' then
-	if arg1 == 'checkbags' then
-	    io_chat.print(acitem.check_inventory_freespace())
-	    io_chat.print(acitem.check_bags_freespace())
-	elseif arg1 == 'linked' then
-	    local mob = windower.ffxi.get_mob_by_target("t")
-	    if mob == nil then
-		print("no target")
-	    else
-		print("ac linked => ", is_mob_linked(mob))
-	    end
-	elseif arg1 == 'nearest' then
-	    local prefer_condition = {
-		range = control.enemy_range,
-		prefer_mobs = utils.table.merge_lists(acmob.more_attractive_enemy_list,
-						     role_Leader.preferred_enemy_list),
-		name_match = control.enemy_filter,
-	    }
-	    local prefer_mob = acmob.search_nearest_mob(pull.base_pos, prefer_condition)
-	    local condition = {
-		range = control.enemy_range,
-		name_match = control.enemy_filter,
-	    }
-	    local mob = acmob.search_nearest_mob(pull.base_pos, condition)
-	    io_chat.print("nearest prefer_mob=====================")
-	    io_chat.print(prefer_mob)
-	    io_chat.print("nearest mob =====================")
-	    if mob == nil or prefer_mob == nil or prefer_mob.name ~= mob.name then
-		io_chat.print(mob)
-	    else
-		io_chat.print("same name monster")
-	    end
+	if  arg1 ~= nil then
+	    local onoff = argument_means_on(arg1)
+	    control.debug = onoff
 	else
-	    print("ac debug checkbags|linked|nearest")
+	    io_chat.error("ac debug {on|off}")
 	end
+	io_chat.info("ac debug "..tostring(control.debug))
     elseif subcommand == 'defeated' then
 	-- 戦闘終了時の処理
 	ac_defeated.done()
@@ -1137,6 +1102,41 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
         else
             io_chat.error("Usage: ac puller (on|off)")
         end
+    elseif subcommand == 'test' then
+	if arg1 == 'checkbags' then
+	    io_chat.print(acitem.check_inventory_freespace())
+	    io_chat.print(acitem.check_bags_freespace())
+	elseif arg1 == 'linked' then
+	    local mob = windower.ffxi.get_mob_by_target("t")
+	    if mob == nil then
+		print("no target")
+	    else
+		print("ac linked => ", is_mob_linked(mob))
+	    end
+	elseif arg1 == 'nearest' then
+	    local prefer_condition = {
+		range = control.enemy_range,
+		prefer_mobs = utils.table.merge_lists(acmob.more_attractive_enemy_list,
+						     role_Leader.preferred_enemy_list),
+		name_match = control.enemy_filter,
+	    }
+	    local prefer_mob = acmob.search_nearest_mob(pull.base_pos, prefer_condition)
+	    local condition = {
+		range = control.enemy_range,
+		name_match = control.enemy_filter,
+	    }
+	    local mob = acmob.search_nearest_mob(pull.base_pos, condition)
+	    io_chat.print("nearest prefer_mob=====================")
+	    io_chat.print(prefer_mob)
+	    io_chat.print("nearest mob =====================")
+	    if mob == nil or prefer_mob == nil or prefer_mob.name ~= mob.name then
+		io_chat.print(mob)
+	    else
+		io_chat.print("same name monster")
+	    end
+	else
+	    print("ac test checkbags|linked|nearest")
+	end
     elseif subcommand == 'record' or subcommand == 'rec' then
 	if arg1 == 'char' then
 	    io_chat.info("ac record char")
