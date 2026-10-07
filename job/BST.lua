@@ -10,4 +10,11 @@ M.main_job_prob_table = {
 
 M.sub_job_prob_table = { }
 
+M.attack_equip = {
+    body = {
+	23733, -- マリグナスタバード
+	25791, -- メガナダクウィリ+2
+	23768, -- ニャメメイル
+    },
+}
 return M
