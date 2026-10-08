@@ -8,6 +8,7 @@ local task = require('task')
 local acinspect = require('inspect')
 local acevent = require('event')
 local battle = require('battle')
+local control = require('control')
 
 local ac_buff = require('ac/buff')
 local ac_char = require('ac/char')
@@ -60,12 +61,15 @@ packet_handler[0x028] = function(packet)
     else
 	-- io_chat.print("XXX 0x028 cate:"..cate)
     end
-    -- 敵から自分への攻撃を覚えておく。反撃は battle.reactive_tick で
-    if reactive_categories[cate] then
+    -- 敵から自分やパーティメンバーへの攻撃を覚えておく。反撃は
+    -- battle.reactive_tick で。誰かが絡まれたら全員でその敵と戦う。
+    -- 味方同士の回復や強化も入ってくるが、reactive_tick が敵かどうかで落とす
+    if control.reactive and reactive_categories[cate] then
 	local player = windower.ffxi.get_player()
 	if player ~= nil then
 	    for i = 1, packet["Target Count"] do
-		if packet["Target "..i.." ID"] == player.id then
+		local target_id = packet["Target "..i.." ID"]
+		if target_id == player.id or ac_party.is_member_id(target_id) then
 		    battle.on_attacked(packet["Actor"])
 		    break
 		end
