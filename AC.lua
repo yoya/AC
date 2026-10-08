@@ -390,7 +390,15 @@ function tick_serial()
         return
     end
     if not control.auto then
-        battle.reactive_tick(player)
+        if battle.reactive_tick(player) then
+            -- 反撃で交戦したら auto に切り替え、WS/JA/MA やフォロワーの参戦は
+            -- auto の仕組みに任せる。attack は off にして、倒した後に別の敵を
+            -- 探しに行かないようにする (ac attack off 相当)。
+            -- start は呼ばない。base_pos は明示的に start した場所のままにする
+            control.auto = true
+            control.attack = false
+            io_chat.info("反撃のため auto on, attack mode off")
+        end
         return
     end
     --
