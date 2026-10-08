@@ -8,7 +8,7 @@ M.INIT_VALUES = {
     period = 1.0, -- tick period
     automove = true, -- zone change での automove
     attack = true,  -- 敵と戦う
-    reactive = true, -- 殴られたら反応する
+    reactive = true, -- 殴られたら反撃する
     calm = true,    -- 戦闘中動かない
     debug = false,   -- デバッグメッセージ
     do_my_best = false, -- 本気を出す (1H アビを使う)
@@ -76,7 +76,8 @@ function M.show()
     io_chat.infof("debug:%s equip_lock:%s do_my_best:%s",
 		  tostring(M.debug), tostring(M.equip_lock),
 		  tostring(M.do_my_best))
-    io_chat.infof("point_cheer:%s", tostring(M.point_cheer))
+    io_chat.infof("point_cheer:%s reactive:%s", tostring(M.point_cheer),
+		  tostring(M.reactive))
     end
 
 return M

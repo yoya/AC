@@ -7,6 +7,7 @@ local io_chat = require('io/chat')
 local task = require('task')
 local acinspect = require('inspect')
 local acevent = require('event')
+local battle = require('battle')
 
 local ac_buff = require('ac/buff')
 local ac_char = require('ac/char')
@@ -34,6 +35,9 @@ packet_handler[0x00E] = function(packet)
 --		   packet["NPC"], packet["Index"])
 end
 
+-- 殴られたとみなす Category。1:通常攻撃 2:遠隔 4:魔法 11:敵の TP 技
+local reactive_categories = {[1]=true, [2]=true, [4]=true, [11]=true}
+
   -- Action Message
 packet_handler[0x028] = function(packet)
     local cate = packet.Category
@@ -55,6 +59,18 @@ packet_handler[0x028] = function(packet)
 	-- io_chat.print("XXX 魔法開始？"..packet.Actor..">"..packet.Param)
     else
 	-- io_chat.print("XXX 0x028 cate:"..cate)
+    end
+    -- 敵から自分への攻撃を覚えておく。反撃は battle.reactive_tick で
+    if reactive_categories[cate] then
+	local player = windower.ffxi.get_player()
+	if player ~= nil then
+	    for i = 1, packet["Target Count"] do
+		if packet["Target "..i.." ID"] == player.id then
+		    battle.on_attacked(packet["Actor"])
+		    break
+		end
+	    end
+	end
     end
     -- 連携の検知。battlemod を参考にした。
     if packet["Target 1 Action 1 Added Effect Message"] ~= nil then

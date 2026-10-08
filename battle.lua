@@ -13,6 +13,7 @@ local acjob = require 'job'
 local io_chat = require 'io/chat'
 local acmob = require 'mob'
 local ac_target = require 'ac/target'
+local pstatus = require 'player_status'
 
 -- 戦闘スタイル
 
@@ -101,6 +102,52 @@ function M.tick(player, me)
             battle_object.tick(player, me, mob)
         end
     end
+end
+
+-- 殴ってきた敵。auto でない時の反撃 (control.reactive) に使う
+local attacker_id = nil
+local attacked_time = 0
+-- 殴られてからこの秒数を過ぎたら反撃しない
+local REACTIVE_SEC = 5
+
+function M.on_attacked(actor_id)
+    attacker_id = actor_id
+    attacked_time = os.time()
+end
+
+-- auto でない時、殴ってきた敵と交戦する。/attack を撃ったら true
+function M.reactive_tick(player)
+    if attacker_id == nil then
+	return false
+    end
+    local id = attacker_id
+    -- 試すのは1回だけ。掴めなくても、次に殴られた時にまた来る
+    attacker_id = nil
+    if not control.reactive or player.status ~= pstatus.IDLE or
+	os.time() - attacked_time > REACTIVE_SEC then
+	return false
+    end
+    local mob = windower.ffxi.get_mob_by_id(id)
+    if not acmob.is_mob_attackable(mob) then
+	return false
+    end
+    -- mob.distance は距離の2乗
+    if math.sqrt(mob.distance) > control.enemy_range then
+	return false
+    end
+    -- 手で別のものを <t> に合わせている時は、その操作を邪魔しない
+    local t = windower.ffxi.get_mob_by_target("t")
+    if t ~= nil and t.id ~= mob.id then
+	return false
+    end
+    if not ac_target.want(mob) then
+	return false
+    end
+    if control.debug then
+	io_chat.info("反撃: "..mob.name)
+    end
+    command.send('input /attack <t>')
+    return true
 end
 
 function M.incoming_text_handler(text)

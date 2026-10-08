@@ -390,6 +390,7 @@ function tick_serial()
         return
     end
     if not control.auto then
+        battle.reactive_tick(player)
         return
     end
     --
@@ -936,8 +937,16 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    io_chat.info("ac control provoke", control.provoke)
 	elseif arg1 == 'wstp' then
 	    control.set_wstp(arg2)
+	elseif arg1 == 'reactive' then
+	    local onoff = argument_means_on(arg2)
+	    if onoff ~= nil then
+		control.reactive = onoff
+	    else
+		io_chat.error("ac control reactive (on|off)")
+	    end
+	    io_chat.info("ac control reactive "..tostring(control.reactive))
 	else
-	    io_chat.error("ac control automove | debug | provoke | wstp")
+	    io_chat.error("ac control automove | debug | provoke | reactive | wstp")
 	end
     elseif subcommand == 'debug' then
 	if  arg1 ~= nil then
