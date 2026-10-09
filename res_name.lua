@@ -23,6 +23,7 @@ function M.item(id)          return lookup(res.items, id, 'name') end
 function M.item_ja(id)       return lookup(res.items, id, 'ja') end
 function M.key_item(id)      return lookup(res.key_items, id, 'name') end
 function M.spell(id)         return lookup(res.spells, id, 'name') end
+function M.spell_ja(id)      return lookup(res.spells, id, 'ja') end
 function M.weapon_skill_ja(id) return lookup(res.weapon_skills, id, 'ja') end
 
 return M

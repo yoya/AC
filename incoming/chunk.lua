@@ -17,6 +17,7 @@ local ac_stat = require('ac/stat')
 
 local packet_handler = { }
 local res = require 'resources'
+local res_name = require 'res_name'
 
 -- PC Update (0x0DD と似てる)
 packet_handler[0x00D] = function(packet)
@@ -39,6 +40,10 @@ end
 -- 殴られたとみなす Category。1:通常攻撃 2:遠隔 4:魔法 11:敵の TP 技
 local reactive_categories = {[1]=true, [2]=true, [4]=true, [11]=true}
 
+-- Category 8 (詠唱) の Param
+local CAST_START = 24931
+local CAST_INTERRUPTED = 28787
+
   -- Action Message
 packet_handler[0x028] = function(packet)
     local cate = packet.Category
@@ -57,7 +62,15 @@ packet_handler[0x028] = function(packet)
 	    ac_stat.ws()
 	end
     elseif cate == 8 then
-	-- io_chat.print("XXX 魔法開始？"..packet.Actor..">"..packet.Param)
+	local player = windower.ffxi.get_player()
+	if player ~= nil and packet.Actor == player.id then
+	    if packet.Param == CAST_START then
+		task.on_magic_start(
+		    res_name.spell_ja(packet["Target 1 Action 1 Param"]))
+	    elseif packet.Param == CAST_INTERRUPTED then
+		task.on_magic_interrupted()
+	    end
+	end
     else
 	-- io_chat.print("XXX 0x028 cate:"..cate)
     end

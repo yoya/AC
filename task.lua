@@ -7,6 +7,7 @@ local command = require 'command'
 local ac_record = require 'ac/record'
 local ac_ability = require 'ac/ability'
 local ws = require 'ws'
+local incoming_text = require 'incoming/text'
 
 -- 優先度別、タスク
 -- 優先度
@@ -240,13 +241,67 @@ function M.get_task(ready)
     return 0, nil
 end
 
+-- 詠唱が中断/失敗した自動の魔法を、少し置いて 1 回だけ唱え直す。
+-- 手で唱えた魔法はここを通らないので対象外
+local MAGIC_RETRY_DELAY = 5
+local last_magic = nil     -- 最後に送った /ma のタスク { level, task, time }
+local casting_magic = nil  -- 詠唱中の last_magic。手で唱えた魔法なら nil
+
+-- 自分の詠唱が始まった (0x028)。last_magic の魔法かを確かめる
+function M.on_magic_start(spell_ja)
+    casting_magic = nil
+    if last_magic ~= nil and os.time() - last_magic.time < 10 and
+	string.find(last_magic.task.command, '/ma '..spell_ja..' ', 1, true) then
+	casting_magic = last_magic
+    end
+end
+
+local function retry_magic(m, reason)
+    if m.task.retried then
+	return
+    end
+    local c = m.task.command
+    local t = M.new_task(c, MAGIC_RETRY_DELAY, m.task.duration,
+			 m.task.period, m.task.eachfight)
+    t.retried = true
+    -- 実行時に付いた再使用待ちを置き直す。同じコマンドがキューに
+    -- 残っていて set_task が重複で弾いても、5 秒後に動くように
+    task_period_table[c] = { time=os.time() + MAGIC_RETRY_DELAY,
+			     eachfight=t.eachfight }
+    M.set_task(m.level, t)
+    if control.debug then
+	local io_chat = require('io/chat')
+	io_chat.infof("%s: %d秒後に再実行 %s", reason, MAGIC_RETRY_DELAY, c)
+    end
+end
+
+-- 自分の詠唱が中断された (0x028)
+function M.on_magic_interrupted()
+    local m = casting_magic
+    casting_magic = nil
+    if m ~= nil then
+	retry_magic(m, "詠唱中断")
+    end
+end
+
+-- 詠唱の失敗。詠唱が始まる前に弾かれるので 0x028 は来ず、どの魔法かも
+-- 分からない。送った直後に届いた時だけ、最後に送った魔法の失敗とみなす
+incoming_text.add_listener("魔法を唱えることができない", function()
+    local m = last_magic
+    if m == nil or os.time() - m.time > 3 then
+	return
+    end
+    last_magic = nil  -- 同じ失敗で二度積まない
+    retry_magic(m, "詠唱失敗")
+end)
+
 local tick_next_time = os.time()
 M.tick = function()
     local now = os.time()
     if now < tick_next_time then
 	return
     end
-    local _, task = M.get_task(ac_ability.usable)
+    local level, task = M.get_task(ac_ability.usable)
     if task == nil then
 	return
     end
@@ -263,6 +318,9 @@ M.tick = function()
 	    io_chat.printf("[%s]task.command: %s", datetime, c)
 	end
 	command.send(c)
+	if string.find(c, '/ma ', 1, true) then
+	    last_magic = { level=level, task=task, time=now }
+	end
     else
 	-- 以下の3つは add_command_handler ができる前からあるもの。
 	-- 新しいものはこちらに足さず、登録側で add_command_handler を使う
