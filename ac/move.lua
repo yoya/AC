@@ -252,6 +252,18 @@ function M.wait_for_mob_by_name(name)
     return true
 end
 
+-- touch するとメニューが開くギミック
+local menu_gimmick_names = { "Home Point", "Waypoint", "Survival Guide" }
+
+local is_menu_gimmick = function(name)
+    for _, n in ipairs(menu_gimmick_names) do
+	if string.find(name, n, 1, true) then
+	    return true
+	end
+    end
+    return false
+end
+
 function M.action_touch(name)
     M.wait_for_mob_by_name(name)
     -- ターゲットを合わせる。0x058 は効かないことがあるので、合うまで tab で
@@ -273,6 +285,17 @@ function M.action_touch(name)
     coroutine.sleep(0.2)
     utils.target_lockon(false) -- ロックを外す
     coroutine.sleep(0.5)
+    if is_menu_gimmick(name) then
+	-- メニューがすぐ出ない事がある。開く前にキーを送ると空振りする
+	for _ = 1, 50 do  -- 最大 5 秒
+	    if windower.ffxi.get_info().menu_open then
+		return true
+	    end
+	    coroutine.sleep(0.1)
+	end
+	io_chat.warnf("ac/move.action_touch menu not opened:%s", name)
+	return false
+    end
     return true
 end
 
