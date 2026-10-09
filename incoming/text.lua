@@ -55,6 +55,29 @@ function M.remove_listener(idx)
     listener_table[idx] = nil
 end
 
+-- keyword を含むチャットが、これを呼んだ以降に届いたかを見張る。
+-- 返り値を M.wait に渡して待つ。
+function M.watch(keyword)
+    local w = { arrived = false }
+    w.idx = M.add_listener(keyword, function(text)
+	w.arrived = true
+    end)
+    return w
+end
+
+-- watch したチャットが届くまで最大 timeout 秒待つ。届いたら true。
+-- 見張りはここで外す。sleep するので tick からは呼ばない。
+function M.wait(w, timeout)
+    for _ = 1, timeout * 10 do
+	if w.arrived then
+	    break
+	end
+	coroutine.sleep(0.1)
+    end
+    M.remove_listener(w.idx)
+    return w.arrived
+end
+
 function M.show_listener()
     local io_chat = require 'io/chat'
     io_chat.set_next_color(6)

@@ -635,8 +635,13 @@ local cmd_garden = function(zone, arg1)
 	utils.target_lockon(true)
 	coroutine.sleep(2)
 	windower.ffxi.run(false)
+	local greeting = incoming_text.watch("どうしたクポ")
 	push_keys({"enter", "enter"})  -- 空打ち+本打ち
-	coroutine.sleep(2)
+	if not incoming_text.wait(greeting, 5) then
+	    io_chat.warn("モーグリの応答がありません")
+	    return
+	end
+	coroutine.sleep(0.5)  -- 表示からメニューが入力を受けるまでの余裕
 	-- 別の場所に移動したい
 	push_keys({"right", "right", "up", "enter"})
 	coroutine.sleep(0.5)
