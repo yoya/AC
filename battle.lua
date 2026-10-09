@@ -150,6 +150,9 @@ function M.reactive_tick(player)
     return true
 end
 
+-- 「姿が見えない」で最後に後ろに下がった時刻
+local back_off_time = 0
+
 function M.incoming_text_handler(text)
     if not control.auto then
 	return
@@ -164,10 +167,24 @@ function M.incoming_text_handler(text)
 	    keyboard.longpush_key("w", 3.0)  -- 前に詰める
 	    push_keys({"a"})  -- 少し左にずらす
 	elseif string.contains(text, "姿が見えないためコマンドが") then
-	    if control.debug then
-		io_chat.info("左>後>前に移動")
+	    -- コマンドのたびに出るので、続けて下がり過ぎないようにする
+	    local now = os.clock()
+	    if now - back_off_time < 3 then
+		return
 	    end
-	    push_keys({"a", "s", "w"})  -- 左>後>前に移動
+	    back_off_time = now
+	    if control.debug then
+		-- 近すぎるのが原因か、どの距離で出るかを見る
+		local t = windower.ffxi.get_mob_by_target("t")
+		if t ~= nil then
+		    io_chat.infof("後ろに下がる %s dist:%.2f model_size:%.2f",
+				  t.name, math.sqrt(t.distance), t.model_size)
+		else
+		    io_chat.info("後ろに下がる")
+		end
+	    end
+	    -- 向きを保って下がる。下がり過ぎると melee が詰め直して往復する
+	    keyboard.longpush_key("s", 0.5)
 	end
     elseif string.contains(text, "の詠唱は中断された") then
 	if control.debug then
