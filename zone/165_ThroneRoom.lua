@@ -23,10 +23,12 @@ M.essential_points = {
     entrance = {x=114.3,y=-0.5,z=-6.1},
     bc_in1 = {x=-441.6,y=-240.2,z=-167},
     bc_in2 = {x=-761.5,y=-480.2,z=-407},
+    bc_out = {x=90.4,y=-0.1,z=-5.7},
 }
 
 M.automatic_routes = {
     entrance = { route="king" },
+    bc_out = { route="king" },
     bc_in1 = { route="bc1" },
     bc_in2 = { route="bc2" },
 }
