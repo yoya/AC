@@ -213,6 +213,13 @@ local DAURDABLA_IDS = { 18839, 18571 }
 local SWAP_TARGET = {}
 for _, id in ipairs(KEEP_IDS) do SWAP_TARGET[id] = true end
 for _, id in ipairs(DAURDABLA_IDS) do SWAP_TARGET[id] = true end
+-- 歌が載り切った時だけ、普段の楽器に戻す対象に加える物。
+-- 歌数+1 のダウルダヴラは普段の判断では触らないが、着けたまま歌い直す
+-- 理由も無い
+local FULL_SWAP_EXTRA = {
+    [18575] = true,  -- ダウルダヴラ (Lv90)
+    [18576] = true,  -- ダウルダヴラ (Lv95)
+}
 
 -- ids のうち持っている最初の item id。持っていなければ nil。
 -- 維持したい本数がこれで決まる。毎 tick 全バッグを走査するのは重いので
@@ -311,6 +318,21 @@ end
 --- grow   : 枠を増やしてよいか。周囲に敵がいない間は増やさない
 --- 戻り値: 選んだ楽器 ("daurdabla" | "keep")。触らなかったなら nil
 local function instrument_tick(inst, filled, grow)
+    -- 歌が載り切っているなら、ダウルダヴラ (Lv90/95 も含む) を着けていても
+    -- 普段の楽器に戻す。この後の歌は全て歌い直しで、歌数+2 は要らない。
+    -- 着弾待ちの want より優先する。下の判断は自分の枠の数え方
+    -- (filled) に頼るので、そこが外れるとダウルダヴラのまま歌い続ける
+    local full = inst.clarion and 5 or 4
+    if (song_count() or 0) >= full and
+	(inst.swap or FULL_SWAP_EXTRA[inst.id] ~= nil) then
+	local id = owned_instrument_id(KEEP_IDS)
+	if id ~= nil and id ~= inst.id then
+	    io_chat.infof("歌が%d曲載っているので %s に持ち替え",
+			  full, res_name.item_ja(id))
+	    ac_equip.equip_item("range", id)
+	end
+	return "keep"
+    end
     if not inst.swap then
 	return nil
     end
