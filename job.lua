@@ -65,6 +65,8 @@ M.sorcerer_jobs = {
 local foods_melee = {'カルボナーラ', 'アラビアータ', '特上スシ', 'ソーススシ'}
 local foods_magic = {'フルーツパフェ', 'ペアクレープ'}
 
+local FOOD_STATUS = 251  -- res/buffs.lua [251] 食事
+
 local food_table = {
     WAR = foods_melee,
     MNK = foods_melee,
@@ -123,13 +125,25 @@ function M.tick(player)
 	if type(food) == "table" then
 	    food_list = food
 	end
+	local fed = false
+	for _, id in ipairs(player.buffs or {}) do
+	    if id == FOOD_STATUS then
+		fed = true
+		break
+	    end
+	end
 	if food ~= nil then
 	    for i, f in ipairs(food_list) do
 		local c = "input /item "..f.." <me>"
 		local level = task.PRIORITY_LOW
 		-- command, delay, duration, period, eachfight
 		local t = task.new_task(c, i*3, 3, 30*60/10, false)
-		task.set_task(level, t)
+		if fed then
+		    -- 食べた後に、候補の残りが積まれたまま走らないように外す
+		    task.remove_task(level, t)
+		else
+		    task.set_task(level, t)
+		end
 	    end
 	end
     end
