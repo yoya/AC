@@ -174,6 +174,8 @@ end
 -- 呼び出しで使った id を覚えておき、装備中のものは候補から外す。
 function M.equip_item_by_priority_tree(item_tree)
     local items = windower.ffxi.get_items()
+    -- 指定アイテムを既に装備している部位は着替え不要なので、
+    -- 現在、身につけているアイテムをテーブルに保存しておく
     local equiped_item_ids = {}  -- 部位 -> 今その部位に付いているアイテムの id
     for name in pairs(equip_slots) do
 	local inv_id = items.equipment[name]
