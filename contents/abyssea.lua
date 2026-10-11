@@ -28,28 +28,33 @@ function M.mob_check(player, me, mob_name, range)
 end
 
 
-function M.sisyphus_check(player, me)
+M.essential_mobs = {
+    -- アビセア-ウルガラン - Sisyphus
     -- (x=-169,y=286,z=-176)  (x=-297,y=319,z=-176)
     -- (x=-157,y=406,z=-184)  (x=-216,y=398,z=-185)
     -- 中心 (x=-210,y=-352,z=-180),
     -- 実際のよさそうな場所。(x=-221,y=318,z=-175)
-    local range = { x1=-297, x2=-157, y1=-406, y2=-296, z1=-185, z2= -176 }
-    return M.mob_check(player, me, "Sisyphus", range)
-end
-
-function M.jacu_check(player, me)
-    -- I-8
-    --右上 {x=394,y=242,z=-31.9},
+    { name="Sisyphus", zone=253, range={x1=-297,x2=-157,y1=-406,y2=-296,z1=-185,z2=-176} },
+    --- アビセア-グロウベルグ- Jaculus
+    -- 右上 {x=394,y=242,z=-31.9},
     -- {x=271,y=85,z=-51.2}, {x=239,y=190,z=-47.7},
-    local range = { x1=239,x2=394, y1=85,y2=242, z1=-52,z2=-31}  -- I-8
-    M.mob_check(player, me, "Jaculus", range)
-end
+    { name="Jaculus", zone=254, range={x1=-297,x2=-157,y1=-406,y2=-296,z1=-185,z2=-176} },
+    -- アビセア-アルテパ - Hazhdiha
+    --左上{x=-225,y=-291,z=-2.2}, 右上 {x=-151,y=-306,z=-3.4}
+    --左下{x=-255,y=-399,z=-3.1}. 右下 {x=-107,y=-450,z=-3.1},
+    { name="Hazhdiha", zone=218, range={x1=-255,x2=-107,y1=-450,y2=-291,z1=-4,z2=-2} },
+}
+
 
 function M.tick(player)
     local me = windower.ffxi.get_mob_by_target("me")
+    local zone = windower.ffxi.get_info().zone
     if me == nil then return end
-    M.sisyphus_check(player, me)
-    M.jacu_check(player, me)
+    for _, mob in ipairs(M.essential_mobs) do
+	if zone == mob.zone then
+	    M.mob_check(player, me, mob.name, mob.range)
+	end
+    end
 end
 
 return M

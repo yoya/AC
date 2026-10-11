@@ -104,6 +104,7 @@ M.zone_table = {
     [104] = require('zone/104_Jugner'),     -- ジャグナー森林
     [105] = require('zone/105_Batallia'),   -- バタリア丘陵
     [106] = require('zone/106_NGustaberg'), -- 北グスタベルグ
+    [107] = require('zone/107_SGustaberg'), -- 南グスタベルグ
     [108] = require('zone/108_Konschtat'),  -- コンシュタット高地
     [110] = require('zone/110_Rolanberry'), -- ロランベリー耕地
     [111] = require('zone/111_Beaucedine'), -- ボスディン氷河
