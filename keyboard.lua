@@ -11,8 +11,8 @@ function M.push_keys(keys)
 	if type(k) == "number" then
 	    command = command.."wait "..k.."; "
 	else
-	    command = command.."setkey "..k.." down; wait 0.25; setkey "..k.." up; wait 0.25; "
-	    wait = wait + 0.25 + 0.25
+	    command = command.."setkey "..k.." down; wait 0.3; setkey "..k.." up; wait 0.2; "
+	    wait = wait + 0.3 + 0.2
 	end
     end
     -- local io_chat = require 'io/chat'
