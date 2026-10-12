@@ -50,7 +50,7 @@ M.essential_points = {
 }
 
 M.automatic_routes = {
-    book_warp = { route="arra" },
+    book_warp = { route="arra", contents="Peculiar" },
     -- hp = { route="odin" },
     unity_warp = { route="pec", contents="Peculiar" },
 }
