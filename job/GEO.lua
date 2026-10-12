@@ -70,10 +70,16 @@ function geo_setup(job_rank)
     --   GEO_geo = "ジオアトゥーン" -- 魔回避down
     -- TODO: 格上の敵対応
     --   GEO_geo = "ジオトーパー" -- 敵の回避率down
-    local level = task.PRIORITY_MIDDLE
-    local c = 'input /ja グローリーブレイズ <me>; wait 2; input /ma '..GEO_geo..' <t>; wait 2; input /ja サークルエンリッチ <me>'
+    -- JA を魔法とつなぐと、JA がリキャスト中の間はジオごと捨てられる
+    -- (ac/ability)。グローリーブレイズは別タスクにし、使える時だけジオの前に使う
+    local c = 'input /ja グローリーブレイズ <me>'
     -- command, delay, duration, period, eachfight
-    local t = task.new_task(c, 2, 10, 5, false)
+    local t = task.new_task(c, 2, 2, 5, false)
+    task.set_task(task.PRIORITY_HIGH, t)
+    local level = task.PRIORITY_MIDDLE
+    c = 'input /ma '..GEO_geo..' <t>'
+    -- command, delay, duration, period, eachfight
+    t = task.new_task(c, 2, 8, 5, false)
     -- 戦闘開始で硬直してる可能性があるので、3秒待つ
     local done = task.set_task(level, t)
     if done then
@@ -127,6 +133,11 @@ function M.main_tick(player)
 	if pet == nil then  -- 羅盤が無い場合
 	    geo_setup(job_rank)
 	else -- 羅盤がある場合
+	    -- 羅盤がいないと使えないので、羅盤が出てから使う
+	    local c = 'input /ja サークルエンリッチ <me>'
+	    -- command, delay, duration, period, eachfight
+	    local t = task.new_task(c, 1, 2, 5, false)
+	    task.set_task(task.PRIORITY_MIDDLE, t)
 	    if pet ~= nil and mob ~= nil then
 		-- 状況に応じて羅盤解除
 		geo_release_with_contexte(player, pet, mob)
