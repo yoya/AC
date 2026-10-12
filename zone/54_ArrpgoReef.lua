@@ -46,7 +46,7 @@ M.routes = {
     -- H6 入り口
     cutter = {
 	{x=-419.6,y=-280,z=-7.7, desc="Cutter(BC入り口)"},
-	{x=-416,y=-302}, {x=-424,y=-306},
+	{x=-416,y=-302}, {faith="balance"}, {x=-424,y=-306},
 	{x=-432,y=-301}, {x=-447,y=-299}, {x=-457,y=-293},
 	{x=-462,y=-297}, {x=-460,y=-328},
 	-- 洞窟を抜けた先。なるべくエンカウントないよう壁沿い
@@ -68,6 +68,7 @@ M.automatic_routes = {
 	{ route="guide" },
 	{ route="pec", contents="Peculiar"},
     },
+    h6_entrance = { route="cutter" },
 }
 
 M.essential_items = {
