@@ -73,6 +73,16 @@ M.routes = {
 	{keys={"down", "enter"}}, -- #1(E)
 	{keys={"up", "enter"}}, -- ワープする？＞はい
     },
+    ['hp2jeuno-low-E'] = {
+	{x=-51.2,y=-95,z=-0.1}, {wait=4},
+	--{a="f8"}, {target="Home Point #2"}, {wait=2}, {a="touch"}, {wait=2},
+	{a="f8"}, {touch="Home Point #2"}, {wait=2},
+	{keys={"enter"}}, -- どのロージョンにする
+	{keys={"right", "right", "enter"}}, -- ジュノ
+	{keys={"right", "enter"}}, -- ジュノ下層
+	{keys={"down", "enter"}}, -- #1(E)
+	{keys={"up", "enter"}}, -- ワープする？＞はい
+    },
     ['mog2hp-choco'] = {
 	{x=-53.7,y=-128.5,z=-0.1,desc="モグハウス>HP>アトルガン#3(A)"},
 	-- {x=-54,y=-100,z=0,d=2},
@@ -132,10 +142,15 @@ M.routes = {
     -- HP#2(M)
     moghouse = {
 	{auto=false},  -- auto だとリーダーの後を追いかけるので
-	{x=-50.5,y=-95,z=-0.1,desc="HPからモグハウス"}, {x=-55,y=-101},
-	{x=-56,y=-109}, {}
+	{x=-50.5,y=-95,z=-0.1,desc="HPからモグハウス"}, -- {x=-55,y=-101},
+	{x=-53.4,y=-100}, {x=-53.3,y=-104}, {}
+	-- {x=-55,y=-101},
+	-- {x=-56,y=-109}, {}
     },
     -- HP#2(M) に立ったまま、ワープ先を選ぶところまで進めて止まる
+    none_hp2 = {
+	{x=-50.5,y=-95,z=-0.1,desc="何もしない"},
+    },
     hp2warp = {
 	{auto=false},  -- auto だとリーダーの後を追いかけるので
 	{x=-50.5,y=-95,z=-0.1,desc="HP#2からワープ先の選択まで"},
@@ -175,11 +190,11 @@ M.routes = {
     ['ionis-wp'] = {
 	{auto=false},  -- auto だとリーダーの後を追いかけるので
 	-- Waypoint
-	{x=-57.8,y=85.2,z=-0.1},{x=-54.3,y=85,d=1},
-	{target="Quiri-Aliri"}, {wait=1},
-	{a="enter"}, {wait=1}, {a="enter"}, {keys={"up", "enter"}},
+	{x=-57.8,y=85.2,z=-0.1},{x=-54.3,y=85,d=1}, {wait=1},
+	{touch="Quiri-Aliri"}, {wait=1},
+	{a="enter"}, {keys={"up", "enter"}},
 	{wait=2}, {x=-57.6,y=85.1,d=1}, {a="esc"},
-	{target="Waypoint"}, {a="touch"}, {wait=2}, -- 空打ちあり
+	{touch="Waypoint"}, {wait=2}, -- 空打ちあり
 	-- {touch="Waypoint"}, {wait=2},
 	{keys={"right", "right", "right", "enter"}}, -- マリアミ渓谷を選択
 	{keys={"right", "right", "enter"}}, -- #4 を選択
@@ -187,11 +202,11 @@ M.routes = {
     ['ionis-wp-sortie'] = {
 	{auto=false},  -- auto だとリーダーの後を追いかけるので
 	-- Waypoint
-	{x=-57.8,y=85.2,z=-0.1},{x=-54.3,y=85,d=1},
+	{x=-57.8,y=85.2,z=-0.1},{x=-54.3,y=85,d=1}, {wait=1},
 	--{target="Quiri-Aliri"}, {wait=1},
 	--{a="enter"}, {wait=1}, {a="enter"}, {keys={"up", "enter"}},
 	{touch="Quiri-Aliri"}, {wait=1},
-	{a="enter"}, {keys={"up", "enter"}},
+	{keys={"up", "enter"}},
 	{wait=2}, {x=-57.6,y=85.1,d=1}, {a="esc"},
 	{target="Waypoint"}, {wait=1}, {a="touch"}, {wait=2},
 	{keys={"right", "right", "right", "down", "enter"}}, -- カミール
@@ -241,7 +256,7 @@ M.essential_points = {
     from_moghouse = {x=-56,y=-128.5,z=-0.1, dx=5,dy=1},
     homepoint_1 = {x=-52.9,y=58.9,z=-0.1, d=1.5},
     -- HP#2(M) x=(-51.3,-50.5), y=(-95.7--93.3)
-    homepoint_2_M = {x=-50.5,y=-95.5,z=-0.1, d=2.5},
+    homepoint_2_M = {x=-50.5,y=-95.5,z=-0.1, d=3},
     yahse_dock = {x=-57.8,y=85.2,z=-0.1},
     sun_square = {x=27.1,y=-60.8,z=-40.2}, -- 太陽の広場 (Coronal Esplanade)
     moghouse_in = {x=0,y=0,z=0}
@@ -263,13 +278,19 @@ M.automatic_routes = {
     homepoint_2_M = {
 	{ route="moghouse" },
 	-- オーブを持っている時は、モグハウスに行かずワープ先の選択まで進める
+	{ route="hp2jeuno-low-E", contents="Trove",
+	  zone_from=139 -- ホルレーの岩峰(AMANトとローブ)
+	},
 	{ route="hp2warp", contents="trove", item={
 	      9275,  -- マーズオーブ
 	      9276,  -- ビーナスオーブ
 	} },
+	
 	{ route="hp-jeuno-port", contents="Leveling",
 	  zone_from=273 -- ウォーの門 (レベル上げ)
 	},
+	-- { route="none_hp2", contents="Trove" },    -- 動かない
+	{ route="none_hp2", contents="Peculiar" }, -- 動かない
     },
     yahse_dock = {
 	{ route="ionis-wp" },
