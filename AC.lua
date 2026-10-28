@@ -692,7 +692,7 @@ local cmd_patrol = function(zone, arg1, arg2)
 	local n = tonumber(arg1, 10)
 	if n == nil or
 	    not utils.table.contains({"mailbox", "garden", "m", "mm", "g", "gob"}, arg2) then
-	    print("ac patrol <chara number> {all | mailbox | garden | gob} ")
+	    print("ac patrol <chara number> { mailbox | garden(g) | m | mm | gob} ")
 	else
 	    for i = 1, n do
 		print("Patrol #", i, "/", n)
