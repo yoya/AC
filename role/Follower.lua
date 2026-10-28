@@ -125,7 +125,12 @@ end
 local follow_leader = function(me_pos, leader, engaged)
     local dx = leader.x - me_pos.x
     local dy = leader.y - me_pos.y
+    local dz = leader.z - me_pos.z
     local dist = math.sqrt(dx*dx + dy*dy)
+    local dist3 = math.sqrt(dx*dx + dy*dy + dz*dz*10)
+    if dist3 > 50 then
+	return  -- 離れ過ぎる時はフォローしない
+    end
     local was_far = is_far
     if leader.hpp > 0 then
         if not engaged and dist > start_dist then
