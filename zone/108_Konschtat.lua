@@ -17,14 +17,20 @@ M.routes = {
 	{x=220,y=137,z=19.1}, {wait=2},
 	{target="Dimensional Portal"}, {a="touch"}
     },
+    maw = {
+	{x=93.3,y=-579.9,z=-68.8,desc="アビセア扉"}, {wait=2},
+        {touch="Cavernous Maw"}, {wait=1}, {a="up"}, {a="touch"}
+    },
 }
 
 M.essential_points = {
     ring = {x=220,y=130,z=19.6},
+    from_jueno = {x=93.3,y=-579.9,z=-68.8},
 }
 
 M.automatic_routes = {
-    ring = { route="ring2dim" }
+    ring = { route="ring2dim" },
+    from_jueno = { route="maw" },
 }
 
 return M
