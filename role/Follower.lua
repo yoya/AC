@@ -220,8 +220,10 @@ local follow_lost_leader = function(me_pos)
 end
 
 -- 装備レベル的に戦闘に参加してよいか
-local can_join_battle = function(item_level)
-    -- 100以下は戦闘しない
+local can_join_battle = function(player, leader)
+    local item_level = player.item_level
+    -- TODO: main_job_level リーダーが99以上で、自分が99未満なら戦闘しない
+    -- item_level 100以下は戦闘しない
     if item_level < 100 then
         if control.debug then
             io_chat.printf("can_join_battle: item_level=%d < 100", item_level)
@@ -468,7 +470,7 @@ function M.tick_idle(player, me)
     end
     remember_leader(leader)
     sync_mount(player, leader)
-    local joinable = can_join_battle(player.item_level)
+    local joinable = can_join_battle(player, leader)
     if control.debug and control.attack ~= last_attack then
         io_chat.printf("tick_idle: control.attack=%s", tostring(control.attack))
         last_attack = control.attack
