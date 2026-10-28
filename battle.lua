@@ -203,6 +203,17 @@ function M.incoming_text_handler(text)
     elseif string.contains(text, "ターゲット選択中は使用できません。") then
 	push_keys({"escape"})  -- ターゲットを外す
     end
+    M.incoming_text_handler_childlen(text)
+end
+
+function M.incoming_text_handler_childlen(text)
+    local battle_obj = M.battle_table[M.battle_type]
+    if battle_obj ~= nil then
+	local handler = battle_obj.incoming_text_handler
+	if handler ~= nil then
+	    handler(text)
+	end
+    end
 end
 
 return M

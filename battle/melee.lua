@@ -2,6 +2,7 @@ local M = {}
 
 local utils = require 'utils'
 local control = require 'control'
+local keyboard = require 'keyboard'
 local command = require 'command'
 
 local io_chat = require 'io/chat'
@@ -283,6 +284,13 @@ function M.tick(player, me, mob)
     tick_keep_attack()
     tick_jiggle()
     tick_point_cheer()
+end
+
+function M.incoming_text_handler(text)
+    if string.contains(text, "遠くにいるため、コマンドが実行できない") then
+	keyboard.longpush_key("w", 1.0) -- 前に出る
+    end
+	
 end
 
 return M
