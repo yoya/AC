@@ -4,7 +4,8 @@ local M = { id = 163 }
 
 M.routes = {
     door = {
-	{x=-260,y=279.9,z=-32,"BC のドア"},
+	-- {x=-260,y=279.9,z=-32,desc="BC のドア"},
+	{x=316.8,y=340,z=0,desc="BC のドア"},
 	{x=302,y=344}, {x=300,y=351,z=0,d=1},
 	{target="Mahogany Door"}
     },
