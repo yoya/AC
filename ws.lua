@@ -17,7 +17,7 @@ local prefer_weapon_skill = {
     'reso','ground', -- 両手剣
     'rui', 'ramp', 'deci', 'raging', -- 片手斧
     'ukko', 'steel', 'uph', 'shield', --両手斧
-    'dai', 'penta',  -- 両手槍
+    'cam', 'dai', 'impulse', 'penta',  -- 両手槍
     'demi', 'spin', 'frost', -- 両手剣
     'kuu', 'jin', 'ten', 'shun', 'rin', -- 片手刀
     'fudo', 'gekko', 'kasha', 'shoha', 'hocho', 'kagero', 'yuki', 'enpi',-- 両手刀
@@ -71,7 +71,9 @@ M.weaponskill_table = {
     steel = 'スチールサイクロン',
     uph = 'アップヒーバル',
     -- 両手槍
+    cam = 'カムラン',
     penta = 'ペンタスラスト',
+    impulse = 'インパルスドライヴ',  -- 弱い？？
     dai = '大車輪',
     -- 両手鎌
     spiral = 'スパイラルヘル',
