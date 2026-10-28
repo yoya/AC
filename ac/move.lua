@@ -301,6 +301,11 @@ function M.action_touch(name)
     return true
 end
 
+function M.action_trade(item_table)
+    local mob = windower.ffxi.get_mob_by_target("t")
+    acitem.trade_by_item_table(mob, item_table)
+end
+
 function move_to_action(p, reverse)
     if (not reverse and p.a == "dismount") or (reverse and p.a=="mount") then
 	command.send('input /dismount')
@@ -403,6 +408,9 @@ function move_to_action(p, reverse)
 	if not M.action_touch(p.touch) then
 	    return false
 	end
+    end
+    if p.trade ~= nil then
+	M.action_trade(p.trade)
     end
     if p.w ~= nil then
 	p.wait = p.w
