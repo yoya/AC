@@ -60,6 +60,8 @@ function M.incoming_text_handler(text)
 	string.contains(text, "アイテム等の交換に使用できるエミネンスポイントは、") then
 	M.eminence_point_redeem_enable = false
 	-- windower.ffxi.run(24 - me.x, -120 - me.y)
+    elseif string.contains(text, "いくつ交換するにゃぁ？") then
+	M.eminence_point_redeem_enable = true -- まだ交換できるので戻す
     elseif string.contains(text, "all売却 end") then
 	utils.target_lockon(false)  -- ロックオンしてたら外す
 	print("what???? > emi, uni:",
