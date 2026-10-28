@@ -41,6 +41,7 @@ command.send('bind ^f ac show mob')
 
 local keyboard = require 'keyboard'
 local push_keys = keyboard.push_keys
+local longpush_key = keyboard.longpush_key
 
 local ac_pos = require 'ac/pos'
 local ac_move = require 'ac/move'
@@ -625,19 +626,22 @@ local cmd_garden = function(zone, arg1)
 	arg1 == 'west' or arg1 == 'w' or  -- 西アドゥリン
 	arg1 == 'east' or arg1 == 'e' then  -- 東アドゥリン
 	local moogle = windower.ffxi.get_mob_by_name("Green Thumb Moogle")
+	push_keys({"escape"})
 	io_net.target_by_mob(moogle)
 	coroutine.sleep(0.2)
 	ac_move.run_to_mob(moogle)
 	utils.target_lockon(true)
 	coroutine.sleep(2)
 	-- ロックオンに失敗した時用にもう一度
+	windower.ffxi.run(false)
 	io_net.target_by_mob(moogle)
 	coroutine.sleep(0.2)
 	utils.target_lockon(true)
 	coroutine.sleep(2)
 	windower.ffxi.run(false)
 	local greeting = incoming_text.watch("どうしたクポ")
-	push_keys({"enter", "enter"})  -- 空打ち+本打ち
+	-- push_keys({"enter", "enter", "enter"})  -- 空打ち+空打ち+本打ち
+	longpush_key("enter", 1.0)
 	if not incoming_text.wait(greeting, 5) then
 	    io_chat.warn("モーグリの応答がありません")
 	    return
@@ -656,11 +660,18 @@ local cmd_garden = function(zone, arg1)
     elseif arg1 == 'flot' or arg1 == 'f' then
 	local flotsam = windower.ffxi.get_mob_by_name("Flotsam")
 	ac_move.run_to_mob(flotsam)
+	push_keys({"escape"})
 	coroutine.sleep(1)
 	io_net.target_by_mob(flotsam)
 	coroutine.sleep(2)
 	utils.target_lockon(true)
 	coroutine.sleep(1)
+	-- 念入りに
+	windower.ffxi.run(false)
+	io_net.target_by_mob(flotsam)
+	utils.target_lockon(true)
+	ac_move.run_to_mob(flotsam)
+	--
 	push_keys({"enter"})
 	coroutine.sleep(1)
 	push_keys({"enter"})
