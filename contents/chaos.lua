@@ -11,12 +11,9 @@ local acmob = require 'mob'
 local keyboard = require 'keyboard'
 local pstatus = require 'player_status'
 local push_keys = keyboard.push_keys
--- local acjob = require 'job'
-local acjob = __AC.job
 
 -- これらの敵と戦っていて、それ以外の敵が現れた時は、
 -- それ以外の方にターゲットを移す
-
 local postpone_enemies = { -- ボス。後回し
     ["Chaos"] = true,
 }
@@ -59,6 +56,8 @@ function search_enemy(range, excludeEmemy)
 end
 
 function M.tick(player)
+    -- local acjob = require 'job'
+    local acjob = __AC.job
     if player.status == pstatus.ENGAGED then
 	local mob = windower.ffxi.get_mob_by_target("t")
 	if mob == nil then
