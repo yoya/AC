@@ -49,8 +49,8 @@ M.routes = {
 	{x=301,y=183}, {x=300,y=203}, {x=298,y=213},
 	{x=304,y=231,d=1}, -- {touch="Hurr the Betrayer"},
 	{target="Hurr the Betrayer"},
-	--ノーグ貝x1 + 獣人ミスリル貨x3 + 獣人金貨x1
-	{trade={ [1135]=1, [749]=3}, [748]=1 },
+	-- ノーグ貝x1 + 獣人ミスリル貨x3 + 獣人金貨x1
+	{trade={ [1135]=1, [749]=3, [748]=1 }},
     },
     -- Unity Warp
     bou = {
