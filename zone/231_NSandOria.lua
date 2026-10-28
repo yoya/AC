@@ -10,7 +10,7 @@ M.routes = {
     },
     phantom = {
 	{x=10,y=94,z=-0.2,desc="Trisvain(ファントムクォーツ)"},
-	{x=26.5,y=85.7,z=-0.2},	{a="f8touch"}
+	{x=26.5,y=85.7,z=-0.2},	{touch="Trisvain"}
     },
     -- HP#3(M)
     daiseido = {
