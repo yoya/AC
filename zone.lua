@@ -153,6 +153,7 @@ M.zone_table = {
     [160] = require('zone/160_RancorDen'),  -- 怨念洞
     [161] = require('zone/161_ZvahlBails'), -- ズヴァール城外郭
     [162] = require('zone/162_ZvahlKeep'),  -- ズヴァール城内郭
+    [163] = require('zone/163_SacriChamb'), -- 生贄の間
     [164] = require('zone/164_Garlaige_S'), -- ガルレージュ要塞〔Ｓ〕
     [165] = require('zone/165_ThroneRoom'), -- 王の間
     [166] = require('zone/166_Ranguemont'), -- ラングモント峠
