@@ -37,7 +37,7 @@ M.routes = {
 
 M.essential_points = {
     -- x=486.3,y=-163.3...-160,
-    from_jueno = {x=486.3,y=-161.8,z=8.3,d=3},
+    from_jueno = {x=486.3,y=-161.8,z=8.3,dx=3,dy=3},
     book = {x=-67,y=448,z=-1.5},
     from_jugner = {x=-439.4,y=-242.2,z=-8},
     from_eldieme = {x=166.4,y=-603.4,z=24.2},
