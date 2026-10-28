@@ -4,6 +4,7 @@ local io_chat = require 'io/chat'
 local pstatus = require 'player_status'
 
 function M.mob_check(player, me, mob_name, range)
+    -- print("M.mob_check", player, me, mob_name, range)
     if range.x1 < me.x and me.x < range.x2 and
 	range.y1 < me.y and me.y < range.y2 and
 	range.z1 < me.z and me.z < range.z2 then
@@ -14,7 +15,8 @@ function M.mob_check(player, me, mob_name, range)
 		    io_chat.notice(mob_name, "ポップ中")
 		    local dx = m.x - me.x
 		    local dy = m.y - me.y
-		    if 3*3 < (dx * dy + dy * dy)  then
+		    print(dx, dy)
+		    if 3*3 < (dx * dx + dy * dy)  then
 			windower.ffxi.run(dx, dy)
 		    else
 			windower.ffxi.run(false)
@@ -32,9 +34,11 @@ M.essential_mobs = {
     -- アビセア-ウルガラン - Sisyphus
     -- (x=-169,y=286,z=-176)  (x=-297,y=319,z=-176)
     -- (x=-157,y=406,z=-184)  (x=-216,y=398,z=-185)
+    --  => x=(-300, -150) y=(288, 405) z=-183, -175)dw
     -- 中心 (x=-210,y=-352,z=-180),
     -- 実際のよさそうな場所。(x=-221,y=318,z=-175)
-    { name="Sisyphus", zone=253, range={x1=-297,x2=-157,y1=-406,y2=-296,z1=-185,z2=-176} },
+    -- -194, 371, -178
+    { name="Sisyphus", zone=253, range={x1=-300,x2=-150,y1=288,y2=405,z1=-185,z2=-175} },
     --- アビセア-グロウベルグ- Jaculus
     -- 右上 {x=394,y=242,z=-31.9},
     -- {x=271,y=85,z=-51.2}, {x=239,y=190,z=-47.7},
