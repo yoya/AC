@@ -3,7 +3,8 @@
 local M = { id = 252 }
 
 M.routes = {
-    gilga = { {x=-25.9,y=-46.2,desc="Gilgamesh(Oaken Door)"}, {x=6.9,y=-2.4},
+    gilga = {
+	{x=-25.9,y=-46.2,desc="Gilgamesh(Oaken Door)"}, {x=6.9,y=-2.4},
 	{x=40,y=-0.2}, {x=52.4,y=-2.4}, {x=73.4,y=-9.9},
 	{x=99.4,y=-9.4}, {a="esc"}, {target="Oaken Door"},
 	{a="touch"}
@@ -13,6 +14,10 @@ M.routes = {
     },
     foot_of_stairs = {
 	{x=-25.9,y=-46.2,desc="階段の下"}, {x=0,y=-11},
+    },
+    gimb = {
+	{x=-25.9,y=-46.2,desc="Gimb(サハギンのカギ)"},
+	{x=-8,y=-44,z=-1,d=1}, {touch="Gimb"}
     }
 }
 
