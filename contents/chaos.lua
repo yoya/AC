@@ -11,7 +11,7 @@ local acmob = require 'mob'
 local keyboard = require 'keyboard'
 local pstatus = require 'player_status'
 local push_keys = keyboard.push_keys
---local acjob = require 'job'
+-- local acjob = require 'job'
 local acjob = __AC.job
 
 -- これらの敵と戦っていて、それ以外の敵が現れた時は、

@@ -78,6 +78,7 @@ local acmob = require 'mob'
 local get_mob_position = acmob.get_mob_position
 
 local acjob = require 'job'
+__AC.job = acjob
 
 local battle = require('battle')
 local role_Sorcerer = require('role/Sorcerer')
