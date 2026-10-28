@@ -33,6 +33,13 @@ local equip_bags = {
 }
 local equip_bags_keys = utils.table.swap_key_value_table(equip_bags)
 
+-- 目的があるとかで固定する装備
+M.fixed_equip = {
+    main = {
+	16607, -- カオスブリンガー - 暗黒取得クエ
+    },
+}
+
 -- Usage: equip_item("right_ring")
 function M.equip_item_by_slot_name(slot_name)
     if type(slot_name) == "number" then  -- 番号でも指定できるように
@@ -183,6 +190,7 @@ function M.equip_item_by_priority_tree(item_tree)
 	if inv_id > 0 and bag ~= nil and bag[inv_id] ~= nil then
 	    equiped_item_ids[name] = bag[inv_id].id
 	end
+	
     end
     -- 着替え前のロック状態。元々ロックしていた時だけ、装備変更で外れた分を
     -- 復元する (unlock 側は触らない)。「毎回掛ける」は戦闘後にタゲが隣の
@@ -197,6 +205,11 @@ function M.equip_item_by_priority_tree(item_tree)
 	    if id == equiped_item_ids[slot_name] then
 		used_item_ids[id] = true  -- 既にこの部位に付いている
 		break
+	    elseif M.fixed_equip[slot_name] ~= nil then
+		if utils.table.contains(M.fixed_equip[slot_name], equiped_item_ids[slot_name]) then
+		    used_item_ids[id] = true  -- 装備を変更したくない
+		    break
+		end
 	    elseif used_item_ids[id] ~= true then
 		-- 他の部位が使ったものは、奪うと向こうが空になるので飛ばす
 		local bag, inv_id = M.search_equip_item(id, true)
