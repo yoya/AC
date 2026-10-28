@@ -101,6 +101,7 @@ M.zone_table = {
     [100] = require('zone/100_WRonfaure'),  -- 西ロンフォール
     [101] = require('zone/101_ERonfaure'),  -- 東ロンフォール
     [102] = require('zone/102_LaTheine'),   -- ラテーヌ高原
+    [103] = require('zone/103_Valkurm'),    -- バルクルム砂丘
     [104] = require('zone/104_Jugner'),     -- ジャグナー森林
     [105] = require('zone/105_Batallia'),   -- バタリア丘陵
     [106] = require('zone/106_NGustaberg'), -- 北グスタベルグ
