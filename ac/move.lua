@@ -549,6 +549,13 @@ function move_to(route, route_table, next_route, reverse)
 			-- M.stop()
 			return false
 		    end
+		    if prev_pos.z ~= nil and curr_pos.z ~= nil then
+			-- 崖が登れないので諦め。。処理おかしい???
+			if prev_pos.z - 10 > curr_pos.z  then
+			    print("prev_pos.z ,curr_pos.z", prev_pos.z ,curr_pos.z)
+			    return false
+			end
+		    end
 		    local vec1 = {x=curr_pos.x-prev_pos.x,y=curr_pos.y-prev_pos.y}
 		    local vec2 = {x=dpos.x-curr_pos.x,y=dpos.y-curr_pos.y}
 		    local similality = utils.vector.CosineSimilarity(vec1, vec2)
