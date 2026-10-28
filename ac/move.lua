@@ -566,7 +566,7 @@ function move_to(route, route_table, next_route, reverse)
 			coroutine.sleep(t)
 		    end
 		end
-		prev_pos = {x=curr_pos.x, y=curr_pos.y}
+		prev_pos = {x=curr_pos.x, y=curr_pos.y, z=curr_pos.z}
                 -- 地形に引っかかって 0.5 まで近づけないと永久に回るので時間で打ち切る
                 local move_deadline = os.time() + 60
                 while (distance(current_pos(), dpos) > 0.5 and M.auto) do
