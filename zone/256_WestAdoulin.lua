@@ -64,7 +64,8 @@ M.routes = {
 	{keys={"down", "down", "enter"}}, {wait=1},
 	{keys={"enter"}}, {wait=1},
 	{keys={"down", "down", "enter"}}, {wait=1},
-	{keys={"up", "enter"}}, {wait=1},
+	{keys={"up", "enter"}}, {wait=1}, {a="esc"},
+	{command="ac warp"}
     },
     couwp = { {x=-30,y=33.7,desc="COUからワープ"}, {x=-32.5,y=28.7,z=0.7}, {x=-10,y=6,z=-0.1},
 	{x=1.3,y=-2.4}, {x=0.9,y=-2.3}, -- {x=2.0,y=-2.9},
@@ -115,7 +116,7 @@ M.routes = {
     def2nuna = {--  Nunaarl(子ミスラ)へ
 	{x=41,y=-117,z=2,d=1,desc="DefliaaからNunaarl(子ミスラ)"}, {x=32,y=-121,z=0,d=1},
 	{x=24,y=-121,d=1}, --{x=15,y=-112,z=-0.1,d=1},
-	{x=16,y=-113,z=0,d=1}, {a="f8"},
+	{x=15,y=-112,z=0,d=1}, {a="f8"},
 	{target="Nunaarl Bthtrogg"}, {show="bag_empty_epace"},
 	{a="touch"}
     },
@@ -172,8 +173,9 @@ M.automatic_routes = {
     hp_2_M = { route="hp2unity" },
     moghouse = {
 	{ route="eminence", contents="Redeem" }, -- エミネンスのガルカ
-	{ route="mog2unity", contents="UnityWanted" }, -- 子ミスラ
-	{ route="mog2unity", contents="Peculiar" }, -- 子ミスラ
+	--{ route="mog2unity", contents="UnityWanted" }, -- 子ミスラ
+	--{ route="mog2unity", contents="Peculiar" }, -- 子ミスラ
+	{ route="mog2unity" },
     },
 }
 
