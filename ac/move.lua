@@ -11,6 +11,7 @@ local io_chat = require 'io/chat'
 local command = require 'command'
 local keyboard = require 'keyboard'
 local push_keys = keyboard.push_keys
+local longpush_key = keyboard.longpush_key
 
 local contents = require 'contents'
 local ac_pos = require 'ac/pos'
@@ -280,8 +281,9 @@ function M.action_touch(name)
     utils.target_lockon(true) -- ロックする
     coroutine.sleep(0.2)
     push_keys({"enter"})  -- 無駄打ち
-    coroutine.sleep(0.2)
+    coroutine.sleep(0.1)
     push_keys({"enter"})  -- 本打ち
+    --longpush_key("enter", 1.0)
     coroutine.sleep(0.2)
     utils.target_lockon(false) -- ロックを外す
     coroutine.sleep(0.5)
@@ -583,8 +585,10 @@ function move_to(route, route_table, next_route, reverse)
                 coroutine.sleep(1.0)
 	    end
             if p.a == "f8touch" or p.a == "opendoor" then
-                push_keys({"escape", "f8", "enter"})
-                coroutine.sleep(1.0)
+		-- push_keys({"escape", "f8", "enter"})
+		-- coroutine.sleep(1.0)
+		push_keys({"escape", "f8"})
+		longpush_key("enter", 1.0)
             end
             if p.a == "esc" then
                 push_keys({"escape"})
@@ -595,8 +599,9 @@ function move_to(route, route_table, next_route, reverse)
                 coroutine.sleep(0.5)
             end
             if p.a == "touch" then
-                push_keys({"enter"})
-                coroutine.sleep(1.0)
+		-- push_keys({"enter"})
+		-- coroutine.sleep(1.0)
+		longpush_key("enter", 1.0)
             end
             if p.a == "rmstatus" then
                 push_keys({"escape", "numpad+", "numpad+", "enter"})
@@ -604,8 +609,9 @@ function move_to(route, route_table, next_route, reverse)
             end
             if p.a == "enter" then
 		print("ac/move pushkey enter")
-                push_keys({"enter"})
-                coroutine.sleep(1.0)
+		-- push_keys({"enter"})
+		-- coroutine.sleep(1.0)
+		longpush_key("enter", 1.0)
             end
             if p.a == "wait" then
 		print("ac/move wait 1.0")
