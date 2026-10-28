@@ -688,7 +688,7 @@ function auto_move_to(zone_id, destTable, route_table)
 	    end
 	    local route = route_table and route_table[dest]
 	    if route ~= nil and route[1] ~= nil and route[1].desc then
-		label = label.." "..route[1].desc
+		label = label.." - "..route[1].desc
 	    end
 	    io_chat.set_next_color(6) -- 緑
 	    io_chat.print("["..i.."] dest: "..label)
