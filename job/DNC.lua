@@ -18,7 +18,10 @@ M.main_job_prob_table = {
     {100, 5*3, 'input /ja フェザーステップ <t>', 0},
 }
 
-M.sub_job_prob_table = { }
+M.sub_job_prob_table = {
+    {50, 90, 'input /ja ヘイストサンバ <me>', 0 },
+    {50, 90, 'input /ja ドレインサンバII <me>', 0 },
+}
 
 function M.main_tick(player)
     if role_Melee.main_tick ~= nil then
