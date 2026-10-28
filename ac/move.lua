@@ -457,6 +457,24 @@ function move_to(route, route_table, next_route, reverse)
         -- M.stop()
         return false
     end
+    -- 一番近い点を通り過ぎていたら次の点から始める (逆走を防ぐ)。
+    -- 次の座標点との線分に現在地から垂線を下ろし、交点が次の点側にあれば
+    -- 通り過ぎたとみなす。一番近い点に動作が付いている時は飛ばさない
+    local sp = route[start_idx]
+    local np = route[start_idx + 1]
+    if np ~= nil and np.x ~= nil then
+        local plain = true
+        for k in pairs(sp) do
+            if k ~= 'x' and k ~= 'y' and k ~= 'z' and k ~= 'd' and k ~= 'desc' then
+                plain = false
+            end
+        end
+        local dot = (pos.x - sp.x) * (np.x - sp.x) + (pos.y - sp.y) * (np.y - sp.y)
+        if plain and dot > 0 then
+            print("moveFrom: passed route["..start_idx.."], start from next")
+            start_idx = start_idx + 1
+        end
+    end
     local prev_pos= nil
     for i, p in ipairs(route) do
 	if not M.auto then
