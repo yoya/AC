@@ -38,9 +38,10 @@ M.routes = {
     -- WP#2から
     works = { -- レイブ
 	{x=8.2,y=-283,z=43,desc="ワークス消化"}, {wait=4},
-	{target="Bivouac#2 Administrator"}, {a="touch"}, {wait=3},
-	{target="Waypoint"}, {a="touch"}, {wait=1},
+	{touch="Bivouac#2 Administrator"}, {wait=3},
+	{touch="Waypoint"}, {wait=1},
 	{keys={"down", "down", "enter"}}, -- 西アドゥリン
+	{wait=1},
 	{keys={"down", "enter"}}, -- 凱旋広場 (COU.ワークス)
     },
     raive1 = { -- レイブ
@@ -148,7 +149,7 @@ M.routes = {
     },
     -- カザナルから出たところ
     pec = {
-	{x=-279.7,y=60.4,z=20}, {x=-273,y=64,z=20,d=1},
+	{x=-279.7,y=60.4,z=20}, {x=-270,y=66,z=20,d=1},
 	{faith="balance"}
     },
 }
