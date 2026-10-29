@@ -201,24 +201,23 @@ function M.equip_item_by_priority_tree(item_tree)
     local used_item_ids = {}
     for slot_name, ids in pairs(item_tree) do
 	local slot = equip_slots[slot_name]
-	for _, id in ipairs(ids) do
-	    if id == equiped_item_ids[slot_name] then
-		used_item_ids[id] = true  -- 既にこの部位に付いている
-		break
-	    elseif M.fixed_equip[slot_name] ~= nil then
-		if utils.table.contains(M.fixed_equip[slot_name], equiped_item_ids[slot_name]) then
-		    used_item_ids[id] = true  -- 装備を変更したくない
+	local fixed = M.fixed_equip[slot_name]
+	-- 固定装備が付いている部位は着替えない
+	if fixed == nil or not utils.table.contains(fixed, equiped_item_ids[slot_name]) then
+	    for _, id in ipairs(ids) do
+		if id == equiped_item_ids[slot_name] then
+		    used_item_ids[id] = true  -- 既にこの部位に付いている
 		    break
-		end
-	    elseif used_item_ids[id] ~= true then
-		-- 他の部位が使ったものは、奪うと向こうが空になるので飛ばす
-		local bag, inv_id = M.search_equip_item(id, true)
-		-- print("slot, id, bag, inv_id", slot, id, bag, inv_id)
-		if bag ~= nil then
-		    windower.ffxi.set_equip(inv_id, slot, bag)
-		    used_item_ids[id] = true
-		    changed = true
-		    break
+		elseif used_item_ids[id] ~= true then
+		    -- 他の部位が使ったものは、奪うと向こうが空になるので飛ばす
+		    local bag, inv_id = M.search_equip_item(id, true)
+		    -- print("slot, id, bag, inv_id", slot, id, bag, inv_id)
+		    if bag ~= nil then
+			windower.ffxi.set_equip(inv_id, slot, bag)
+			used_item_ids[id] = true
+			changed = true
+			break
+		    end
 		end
 	    end
 	end
