@@ -129,7 +129,11 @@ local follow_leader = function(me_pos, leader, engaged)
     local dist = math.sqrt(dx*dx + dy*dy)
     local dist3 = math.sqrt(dx*dx + dy*dy + dz*dz*10)
     if dist3 > 50 then
-	return  -- 離れ過ぎる時はフォローしない
+	-- 離れ過ぎる時はフォローしない。追従中の状態は持ち越さない
+	is_far = false
+	last_run_vec = nil
+	ac_move.want_stop()
+	return false
     end
     local was_far = is_far
     if leader.hpp > 0 then
