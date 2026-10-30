@@ -19,7 +19,7 @@ M.INIT_VALUES = {
     wstp = 2000,  -- 無条件で WS をうつ TP 量。-1 は MB 狙いでタイミングを取る
     magic = true, -- 魔法を使っても良いか
     point_cheer = false, -- アンバス:マンドラ用。指差し/応援をする
-    enemy_range = 19.0 -- 索敵範囲
+    enemy_range = 18.0 -- 索敵範囲
 }
 
 function M.init()
