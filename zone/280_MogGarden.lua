@@ -14,9 +14,15 @@ end
 
 M.routes = {
     mogsale = {
-	{x=2.5,y=-5.1,z=0.2,desc="Green Thumb Moogle"}, {x=1,y=-2,z=-0.2},
+	{x=2.5,y=-5.1,z=0.2,desc="Green Thumb Moogle(売却)"},
+	{x=1,y=-2,z=-0.2},
 	{target="Green Thumb Moogle"}, {auto=true},
 	{target_lockon=false}  -- タゲロックは外す
+    },
+    mog = {
+	{x=2.5,y=-5.1,z=0.2,desc="Green Thumb Moogle"}, {x=1,y=-2,z=-0.2},
+	{auto=false}, {target="Green Thumb Moogle"},
+	{target_lockon=true}  -- タゲロックする
     },
     ephe = {
 	{x=2.5,y=-5.1,z=0.2,desc="Ephemeral Moogle (クリスタル預けモグ)"},
