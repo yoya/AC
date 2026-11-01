@@ -287,7 +287,10 @@ M.automatic_routes = {
 	} },
 	
 	{ route="hp-jeuno-port", contents="Leveling",
-	  zone_from=273 -- ウォーの門 (レベル上げ)
+	  zone_from= {
+	      273, -- ウォーの門 (レベル上げ Lv99=>Mlv)
+	      291, -- 醴泉島 (レベル上げ Lv1=>Lv99)
+	  },
 	},
 	-- { route="none_hp2", contents="Trove" },    -- 動かない
 	{ route="none_hp2", contents="Peculiar" }, -- 動かない
