@@ -89,15 +89,29 @@ local function near_args(fp)
     return fp.d, fp.dx, fp.dy
 end
 
--- zone_from: 正ならその zone から来た時だけ有効、負ならその zone から来た時は無効
+-- zone_from: 正ならその zone から来た時だけ有効、負ならその zone から来た時は無効。
+-- 配列も書ける。正はどれか1つから来た時だけ有効、負はどれから来ても無効
 local function skip_by_zone_from(t, prev_zone)
     if t.zone_from == nil or prev_zone == nil then
 	return false
     end
-    if t.zone_from > 0 then
-	return t.zone_from ~= prev_zone
+    local zones = t.zone_from
+    if type(zones) ~= "table" then
+	zones = { zones }
     end
-    return -t.zone_from == prev_zone
+    local has_positive = false
+    local matched = false
+    for _, z in ipairs(zones) do
+	if z > 0 then
+	    has_positive = true
+	    if z == prev_zone then
+		matched = true
+	    end
+	elseif -z == prev_zone then
+	    return true
+	end
+    end
+    return has_positive and not matched
 end
 
 -- item: そのアイテムを持っている時だけ有効。配列ならどれか1つ持っていれば良い。
