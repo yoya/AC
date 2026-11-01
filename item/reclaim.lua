@@ -5,3 +5,5 @@ local M = {}
 M.reclaim_items = {
     28194, -- ユイトルタイツ
 }
+
+return M
