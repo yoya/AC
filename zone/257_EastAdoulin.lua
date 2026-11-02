@@ -202,11 +202,11 @@ M.routes = {
     ['ionis-wp-sortie'] = {
 	{auto=false},  -- auto だとリーダーの後を追いかけるので
 	-- Waypoint
-	{x=-57.8,y=85.2,z=-0.1},{x=-54.3,y=85,d=1}, {wait=1},
+	{x=-57.8,y=85.2,z=-0.1}, {wait=2}, {x=-54.3,y=85,d=1}, {a="esc"},
 	--{target="Quiri-Aliri"}, {wait=1},
 	--{a="enter"}, {wait=1}, {a="enter"}, {keys={"up", "enter"}},
 	{touch="Quiri-Aliri"}, {wait=1},
-	{keys={"up", "enter"}},
+	{keys={"enter", "up", "enter"}},
 	{wait=2}, {x=-57.6,y=85.1,d=1}, {a="esc"},
 	{target="Waypoint"}, {wait=1}, {a="touch"}, {wait=2},
 	{keys={"right", "right", "right", "down", "enter"}}, -- カミール
