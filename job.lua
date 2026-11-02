@@ -151,9 +151,6 @@ function M.tick(player)
     if sub_tick ~= nil then
 	sub_tick(player)
     end
-    if contents.type == contents.Leveling then
-	M.dothebest(player)  -- レベル上げの時は定期的に本気を出す
-    end
     -- ストンスキンが使えて、かかっていなければ自分にかける。使えるか = 覚えていて、
     -- メインかサポのレベルが習得レベル以上。学者は白の補遺 (status 401) の時しか
     -- 唱えられないので、それ以外では数えない。移動中に唱え続けないよう、戦闘中か
@@ -183,6 +180,9 @@ function M.tick(player)
 	task.remove_task(task.PRIORITY_LOW, stoneskin_task)
     end
     if player.status == pstatus.ENGAGED then
+	if contents.type == contents.Leveling then
+	    M.dothebest(player)  -- レベル上げの時は定期的に本気を出す
+	end
 	local food = food_table[player.main_job]
 	local food_list = {food}
 	if type(food) == "table" then
