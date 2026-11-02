@@ -9,7 +9,10 @@ local utils = require 'utils'
 local aczone = require 'zone'
 local contents = require 'contents'
 local ac_equip = require 'ac/equip'
+local acmob = require 'mob'
+local command = require 'command'
 local pstatus = require 'player_status'
+local res = require 'resources'
 
 M.job_table = {
     -- スタンダードジョブ
@@ -99,6 +102,38 @@ local need_experience_points = {
     --{ 200, 15*60/3, 'input /item カリバーリング <me>', 1 },
 }
 
+-- ストンスキンは送る時に、学者の章を付けるか決める。章の有無でコマンドを
+-- 分けると再使用タイマーが別々になり、着弾前にもう片方を唱えてしまう
+local STONESKIN_COMMAND = '//job stoneskin'
+local STRATAGEM_RECAST_ID = 231  -- 戦術魔道書 (章) 共通のリキャスト
+local STRATAGEM_CHARGE_SEC = 33  -- 1回分のチャージ秒。最短 (ギフト込み) で見て少なめに数える
+
+-- task がコマンドを送る時に呼ばれる。メイン学者で白の補遺がかかっていて、
+-- 章が2回分残っていれば、令狸執鼠 (効果時間延長) と女神降臨 (範囲化) を使ってから唱える
+local function stoneskin_sent()
+    local player = windower.ffxi.get_player()
+    local charges = 0
+    -- 令狸執鼠の章は Lv55 から
+    if player ~= nil and player.main_job == 'SCH' and player.main_job_level >= 55 and
+	utils.table.contains(player.buffs or {}, 401) then
+	local recasts = windower.ffxi.get_ability_recasts()
+	local recast = recasts ~= nil and recasts[STRATAGEM_RECAST_ID] or nil
+	if recast ~= nil then
+	    -- 最大回数は Lv10/30/50/70/90 で 1〜5。recast は全回復までの秒
+	    local max = math.floor((player.main_job_level + 10) / 20)
+	    charges = max - math.ceil(recast / STRATAGEM_CHARGE_SEC)
+	end
+    end
+    if charges >= 2 then
+	command.send('input /ja 令狸執鼠の章 <me>; wait 1; input /ja 女神降臨の章 <me>; wait 1; '..
+		     'input /ma ストンスキン <me>')
+    else
+	command.send('input /ma ストンスキン <me>')
+    end
+end
+
+task.add_command_handler(STONESKIN_COMMAND, stoneskin_sent)
+
 function M.tick(player)
     local zone_id = windower.ffxi.get_info().zone
     if aczone.is_city_zone(zone_id) then
@@ -118,6 +153,34 @@ function M.tick(player)
     end
     if contents.type == contents.Leveling then
 	M.dothebest(player)  -- レベル上げの時は定期的に本気を出す
+    end
+    -- ストンスキンが使えて、かかっていなければ自分にかける。使えるか = 覚えていて、
+    -- メインかサポのレベルが習得レベル以上。学者は白の補遺 (status 401) の時しか
+    -- 唱えられないので、それ以外では数えない。移動中に唱え続けないよう、戦闘中か
+    -- 敵が近い時だけ (RDM のエン系と同じ)
+    local stoneskin = res.spells[54]  -- かかると status 37
+    local spells = windower.ffxi.get_spells()
+    local can_stoneskin = false
+    if spells ~= nil and spells[54] then
+	for _, j in ipairs({
+		{ id = player.main_job_id, level = player.main_job_level },
+		{ id = player.sub_job_id, level = player.sub_job_level } }) do
+	    local need = j.id ~= nil and stoneskin.levels[j.id] or nil
+	    if need ~= nil and (j.level or 0) >= need and
+		(j.id ~= 20 or utils.table.contains(player.buffs or {}, 401)) then
+		can_stoneskin = true
+	    end
+	end
+    end
+    -- command, delay, duration, period, eachfight
+    local stoneskin_task = task.new_task(STONESKIN_COMMAND, 0, 10, 30, false)
+    if can_stoneskin and player.vitals.mp >= stoneskin.mp_cost and
+	(player.status == pstatus.IDLE or player.status == pstatus.ENGAGED) and
+	not utils.table.contains(player.buffs or {}, 37) and
+	acmob.enemy_near(player, 50) then
+	task.set_task(task.PRIORITY_LOW, stoneskin_task)
+    else
+	task.remove_task(task.PRIORITY_LOW, stoneskin_task)
     end
     if player.status == pstatus.ENGAGED then
 	local food = food_table[player.main_job]
