@@ -154,6 +154,24 @@ function M.distance(a, b)
     return  math.sqrt(dx*dx + dy*dy + dz*dz*5)
 end
 
+-- 戦闘中か、range 以内に敵が居るか。戦闘外で強化を唱えるかの判断に使う
+function M.enemy_near(player, range)
+    if player.status == pstatus.ENGAGED then
+	return true
+    end
+    local me = windower.ffxi.get_mob_by_target("me")
+    if me == nil or me.x == nil then
+	return false
+    end
+    for _, mob in pairs(windower.ffxi.get_mob_array()) do
+	if M.is_enemy(mob) and mob.x ~= nil and
+	    M.distance(mob, me) <= range then
+	    return true
+	end
+    end
+    return false
+end
+
 -- condition
 -- { fightable: bool, range: number,
 --   name_match:string, prefer_mobs: string[],

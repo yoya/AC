@@ -189,23 +189,6 @@ local function enspell_element()
     return ENSPELL_DEFAULT_ELEMENT
 end
 
-local function enemy_near(player)
-    if player.status == pstatus.ENGAGED then
-	return true
-    end
-    local me = windower.ffxi.get_mob_by_target("me")
-    if me == nil or me.x == nil then
-	return false
-    end
-    for _, mob in pairs(windower.ffxi.get_mob_array()) do
-	if acmob.is_enemy(mob) and mob.x ~= nil and
-	    acmob.distance(mob, me) <= ENSPELL_ENEMY_RANGE then
-	    return true
-	end
-    end
-    return false
-end
-
 -- task がコマンドを送る時に呼ばれる。属性はここで決める (積んだ後で
 -- ターゲットが替わる事があるので)。唱えてから着替える。
 -- 強化スキルは詠唱完了時に効くので、詠唱中に着け終われば間に合う。
@@ -233,7 +216,7 @@ local function enspell_tick(player)
     -- command, delay, duration, period, eachfight
     local t = task.new_task(ENSPELL_COMMAND, 0, 4, 10, false)
     if (player.status ~= pstatus.IDLE and player.status ~= pstatus.ENGAGED) or
-	not enemy_near(player) or ac_buff.self_updated_at == nil then
+	not acmob.enemy_near(player, ENSPELL_ENEMY_RANGE) or ac_buff.self_updated_at == nil then
 	task.remove_task(task.PRIORITY_LOW, t)
 	return
     end
