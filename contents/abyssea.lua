@@ -50,7 +50,19 @@ M.essential_mobs = {
 }
 
 
+local prev_time = os.time()
+
+M.TICK_SOMETHIMES_PERIOD = 5  -- 5秒に1度
+
 function M.tick(player)
+    local now = os.time()
+    if M.TICK_SOMETHIMES_PERIOD < (now - prev_time) then
+	M.tick_sometimes(player)
+	prev_time = prev_time + M.TICK_SOMETHIMES_PERIOD
+    end
+end
+
+function M.tick_sometimes(player)
     local me = windower.ffxi.get_mob_by_target("me")
     local zone = windower.ffxi.get_info().zone
     if me == nil then return end
