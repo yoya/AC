@@ -42,7 +42,6 @@ M.main_job_prob_table = {
     { 100, 60*4-20, 'input /ma ファランクスII <p1>', 3 },
     { 5, 600, 'input /ma アクアベール <me>', 5},
     { 5, 300, 'input /ma ブリンク <me>', 5},
-    { 5, 300, 'input /ma ストンスキン <me>', 5},
 }
 
 M.sub_job_prob_table = {
@@ -50,7 +49,6 @@ M.sub_job_prob_table = {
     { 10, 60, 'input /ma ケアル <p1>', 3},
     -- { 5, 600-60, 'input /ma アクアベール <me>', 5},
     { 100, 300, 'input /ma ブリンク <me>', 5},
-    { 100, 300, 'input /ma ストンスキン <me>', 5},
     { 100, 300-10, 'input /ma リフレシュ <me>', 5},
     { 100, 300-10, 'input /ma リフレシュ <p2>', 5},
     -- { 500, 120, 'input /ma ディアII <t>', 4, true },

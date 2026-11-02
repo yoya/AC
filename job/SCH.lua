@@ -24,7 +24,6 @@ M.main_job_prob_table = {
 M.sub_job_prob_table = {
     { 1000, 3600, 'input /ja 白のグリモア <me>; wait 2 ; input /ja 白の補遺 <me>', 3, true },
     { 100, 120*2, enhance..'; input /ma 鼓舞激励の策 <me>', 10 },
-    { 100, 120*2, enhance..'; input /ma ストンスキン <me>', 10 },
     { 100, 120*2, enhance..'; input /ma リジェネV <me>', 10 },
     { 100, 180-10, 'input /ma 悪事千里の策 <p1>', 5 },
     { 100, 180-10, 'input /ma 暗中飛躍の策 <p2>', 5 },
