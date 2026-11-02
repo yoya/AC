@@ -38,7 +38,35 @@ M.fixed_equip = {
     main = {
 	16607, -- カオスブリンガー - 暗黒取得クエ
     },
+    left_ring = {
+	27593, -- ジュブリーリング (経験値up+, スキルup+)
+    },
+    right_ring = {
+	27593, -- ジュブリーリング (経験値up+, スキルup+)
+    },
+    back = {
+	27596, -- メシストピンマント
+	27604, -- アピトマント+1
+	27603, -- アピトマント
+    }
 }
+
+M.fixed_equip_add_temporally = function(slot, item_id, period)
+    
+end
+
+M.fixed_equip_add = function(slot_name, item_id)
+    table.insert(M.fixed_equip[slot_name], item_id)
+end
+
+M.fixed_equip_delete = function(slot_name, item_id)
+    for idx, id in ipairs(M.fixed_equip[slot_name]) do
+	if item_id == id then
+	    table.remove(M.fixed_equip[slot_name], idx)
+	    break
+	end
+    end
+end
 
 -- Usage: equip_item("right_ring")
 function M.equip_item_by_slot_name(slot_name)
