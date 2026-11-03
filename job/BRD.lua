@@ -679,12 +679,90 @@ local function lullaby_tick(player)
     lullaby("魔物達のララバイII", on, 20)
 end
 
+-- MP を多く使うメインジョブのパーティメンバーに、ピアニッシモでバラードを配る。
+-- 戦闘中だけ。範囲の歌より後に回したいので PRIORITY_LOW に積む。
+-- 相手には自分の範囲の歌も乗っていて、枠 (楽器の歌数) は共通なので、
+-- 配った分だけ範囲の歌が押し出される。
+-- 宛先は名前で書く。ac_party.member_table の target は誰も入れていない
+-- 赤は近接攻撃もするので、範囲の歌を押し出さないよう普段は入れない。
+-- MP が BALLAD_RDM_MPP % 以下の時だけ配る
+local BALLAD_JOBS = { "SCH", "SMN", "BLM", "WHM", "GEO" }
+local BALLAD_RDM_MPP = 50
+local BALLADS = {  -- 歌名, 覚えるレベル (res/spells.lua)
+    { "魔道士のバラードIII", 85 },
+    { "魔道士のバラードII", 55 },
+    { "魔道士のバラード", 25 },
+}
+local BALLAD_PERIOD = 120  -- バラードの効果時間 (装備・楽器の延長は見ない)
+-- ピアニッシモ (2秒待ち) + 歌唱 8秒に、ピアニッシモのリキャストが
+-- 明けるまでの余裕を足したもの。task はこの間だけ次のコマンドを止める
+local BALLAD_DURATION = 16
+local PIANISSIMO_STATUS = 409  -- res/buffs.lua
+
+-- task が実行する時に呼ばれるコマンド。引数は "歌名 名前"。実体は ballad_sent
+local BALLAD_COMMAND = "//brdballad "
+
+-- 単体で渡す為、ピアニッシモが乗っている時だけ歌う。既に乗っていれば
+-- そのまま歌い、乗っていなければ使ってから確かめる。乗らなければ
+-- (リキャスト中など) 歌わず、その曲は BALLAD_PERIOD 後に積み直す
+local function ballad_sent(arg)
+    local song_name, name = string.match(arg, "^(%S+) (%S+)$")
+    if song_name == nil then
+	return
+    end
+    local player = windower.ffxi.get_player()
+    if player == nil then
+	return
+    end
+    if not utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then
+	command.send("input /ja ピアニッシモ <me>")
+	coroutine.sleep(2)
+	player = windower.ffxi.get_player()
+	if player == nil or
+	    not utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then
+	    io_chat.infof("ピアニッシモが乗らないので %s を %s に歌わない",
+			  song_name, name)
+	    return
+	end
+    end
+    command.send("input /song "..song_name.." "..name)
+end
+
+task.add_command_handler(BALLAD_COMMAND, ballad_sent)
+
+local function ballad_tick(player)
+    local party = windower.ffxi.get_party()
+    for i = 1, 5 do  -- ピアニッシモはパーティメンバーにしか使えない
+	local member = party["p"..i]
+	local info = member ~= nil and member.id ~= nil and
+	    ac_party.member_table[member.id] or nil
+	local rdm = info ~= nil and info.main_job == "RDM"
+	if info ~= nil and type(member.name) == "string" and
+	    (rdm or utils.table.contains(BALLAD_JOBS, info.main_job)) then
+	    -- 赤は MP が戻ったら、積んであってもまだ歌っていない分を外す
+	    local on = player.status == pstatus.ENGAGED and
+		(not rdm or (member.mpp or 100) <= BALLAD_RDM_MPP)
+	    for _, b in ipairs(BALLADS) do
+		local c = BALLAD_COMMAND..b[1].." "..member.name
+		-- command, delay, duration, period, eachfight
+		local t = task.new_task(c, 0, BALLAD_DURATION, BALLAD_PERIOD, false)
+		if on and player.main_job_level >= b[2] then
+		    task.set_task(task.PRIORITY_LOW, t)
+		else
+		    task.remove_task(task.PRIORITY_LOW, t)
+		end
+	    end
+	end
+    end
+end
+
 function M.main_tick(player)
     if role_Melee.main_tick ~= nil then
 	role_Melee.main_tick(player)
     end
     song_tick(player)
     lullaby_tick(player)
+    ballad_tick(player)
 end
 
 -- ac show song [all]
@@ -823,6 +901,7 @@ M.attack_equip = {
 	25472, -- バードチャーム+1
 	26015, -- コンバタントトルク
 	25471, -- バードチャーム
+	27507, -- デビアントネクラス (命+5)
     },
     left_ring = {
         26229,  -- レコリング
@@ -837,6 +916,12 @@ M.attack_equip = {
         26182,  -- シーリチリング+1
 	26189,  -- 月明の指輪
         26181,  -- シーリチリング
+    },
+    back = {
+	26361, -- ゲルドルベルト+1
+	26360, -- ゲルドルベルト
+	28440, -- ウィンバフベルト+1
+	10828, -- ウィンドバフベルト
     },
 }
 
@@ -884,7 +969,11 @@ M.song_equip = {
     right_ring = {
 	26184, -- スティキニリング+1
 	26183, -- スティキニリング
-    }
+    },
+    back = {
+	10822, -- ハルフナーサッシュ (弦楽器スキル+5 管楽器スキル+5)
+	10826, -- ウィトフルベルト (FC+3%)
+    },
 }
 
 M.scherzo_equip = {
