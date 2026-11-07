@@ -112,6 +112,9 @@ local idle_function_trade_items = function(tname, items, wait, enterWaits)
         end
 	io_chat.print("↓ トレード開始 ↓")
         for i, id in pairs(items) do
+	    if not control.auto then
+		break
+	    end
             if acitem.inventory_has_item(id) then
                 acitem.trade_by_item_id(mob, id)
 		print("trade item:"..id)
