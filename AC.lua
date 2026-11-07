@@ -314,7 +314,10 @@ local idle_function = function()
     if mob == nil then
         return
     end
-    if zone == 246 then --- ジュノ港
+    if zone == 50 then --- 西アトルガン
+	-- 適当なので要改善
+	idle_function_trade_items("Tateeya", acitem.automaton.attachment_ids, 4, {15,4,4})
+    elseif zone == 246 then --- ジュノ港
 	idle_function_trade_items("Shemo", seal_ids, 3, {2,4})  --- or Shami
     elseif zone == 230 then -- 南サンドリア
 	idle_function_trade_items("Gondebaud", cipher_ids, 4, {15,2})
