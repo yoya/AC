@@ -12,6 +12,7 @@ local M = {
     junk = require 'item/junk',
     vagary = require 'item/vagary',
     shishin = require 'item/shishin',
+    automaton = require 'item/automaton',
 }
 
 -- 金庫系のkeyリスト
