@@ -35,6 +35,19 @@ function M.main_tick(player)
 	role_Sorcerer.main_tick(player)
     end
 end
+
+function M.dothebest_main(player)
+    local level = task.PRIORITY_HIGH
+    local ja_list = { "ソールエンスレーブ", "ディアボリクアイ",
+		      "ラストリゾート", "暗黒", "ブラッドウェポン" }
+    for i, ja_name in ipairs(ja_list) do
+	local c = "input /ja "..ja_name.." <me>"
+	-- command, delay, duration, period, eachfight
+	local t = task.new_task(c, (i-1)*2, 2, 10, false)
+	task.set_task(level, t)
+    end
+end
+
 M.attack_equip = {
     main = {
 	21830, -- ドレパナム
