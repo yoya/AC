@@ -298,6 +298,12 @@ incoming_text.add_listener("魔法を唱えることができない", function()
 end)
 
 local tick_next_time = os.clock()
+
+-- 最後に送ったタスクの duration の内か。詠唱やアビの最中を表す
+function M.busy()
+    return os.clock() < tick_next_time
+end
+
 M.tick = function()
     local now = os.clock()
     if now < tick_next_time then

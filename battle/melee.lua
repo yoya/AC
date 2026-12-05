@@ -215,7 +215,7 @@ end
 
 --- たまに左や右にずれる。前や後にも。
 local function tick_jiggle()
-    if control.calm then
+    if control.calm or actask.busy() then
 	return
     end
     send_command_prob({
@@ -270,7 +270,12 @@ function M.tick(player, me, mob)
     local dx = enemy_pos.x - me_pos.x
     local dy = enemy_pos.y - me_pos.y
     local dist =  math.sqrt(dx*dx + dy*dy)
-    if tick_approach_enemy(player, mob, dx, dy, dist) then
+    if actask.busy() then
+	-- 詠唱・アビの最中 (task の duration 内) は動かない。動くと詠唱が
+	-- 中断される。以前は prob の sleep で tick ごと止まっていたので
+	-- 偶然守られていた
+	ac_move.want_stop()
+    elseif tick_approach_enemy(player, mob, dx, dy, dist) then
 	return
     end
     --- atan2 のままだと右を向くので、90度の補正
