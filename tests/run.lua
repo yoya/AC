@@ -22,6 +22,7 @@ local skip = {
 -- lfs が無い環境でも動くように、テストは決め打ちで並べる
 local tests = {
     "utils_test.lua",
+    "runner_test.lua",
     "io_console_test.lua",
     "os_test.lua",
     "exem_test.lua",

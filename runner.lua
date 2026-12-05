@@ -1,0 +1,150 @@
+-- 実行レーン。キャラを操作する処理 (入力・キー・ターゲット・移動) を
+-- 同時に 1 本だけ走らせる。方針は ARCHITECTURE.md §3
+--
+--   runner.start("売却", function()
+--       ...
+--       runner.wait(1)
+--       if not runner.wait_until(function() return menu_opened end, 3) then
+--           return
+--       end
+--   end, {priority=runner.PRIORITY_LOW, interruptible=false})
+--
+-- fn は自前の coroutine の中で動かす。runner.wait はそこから yield し、
+-- 外側 (Windower の coroutine) が代わりに sleep して再開する。中断されたら
+-- 再開しないだけなので、fn の側で中断を調べる必要はない。
+
+local M = {}
+
+-- 優先度。task.lua と同じ並び (小さいほど強い)
+M.PRIORITY_TOP    = 1
+M.PRIORITY_HIGH   = 2
+M.PRIORITY_MIDDLE = 3
+M.PRIORITY_LOW    = 4
+
+-- Windower に触る所はここに集める。テストで差し替える
+local platform = {
+    schedule = function(fn) coroutine.schedule(fn, 0) end,
+    sleep = function(sec) coroutine.sleep(sec) end,
+    clock = os.clock,
+    log = function(fmt, ...)
+	require('io/chat').warnf(fmt, ...)
+    end,
+}
+
+function M.set_platform(p)
+    for k, v in pairs(p) do
+	platform[k] = v
+    end
+end
+
+local WAIT = {}  -- runner.wait の yield の目印
+
+local seq = 0
+local current = nil  -- { id, name, priority, interruptible, co, started }
+-- レーンで動かした coroutine。中断済みのものも含む
+local lane_cos = setmetatable({}, {__mode = "k"})
+
+-- job が中断されていなければ再開し続ける。外側の coroutine で動く
+local function drive(job)
+    while current == job do
+	local ok, a, b = coroutine.resume(job.co)
+	if not ok then
+	    platform.log("runner: %s がエラーで止まった: %s", job.name, tostring(a))
+	    break
+	end
+	if coroutine.status(job.co) == "dead" then
+	    break
+	end
+	if a ~= WAIT then
+	    -- runner.wait 以外の yield。Windower の coroutine.sleep を直接呼ぶと
+	    -- ここに来るはずだが、何が渡ってくるかは未確認 (ac runner probe で見る)。
+	    -- 推測で寝ると時間が狂うので、止めて知らせる
+	    platform.log("runner: %s が想定外の yield をした: %s(%s), %s(%s)",
+			 job.name, type(a), tostring(a), type(b), tostring(b))
+	    break
+	end
+	platform.sleep(b)
+    end
+    if current == job then
+	current = nil
+    end
+end
+
+-- 起動できたら true。走っているものより強くなければ false (積まない)
+function M.start(name, fn, opts)
+    opts = opts or {}
+    local priority = opts.priority or M.PRIORITY_MIDDLE
+    if current ~= nil then
+	if not current.interruptible or priority >= current.priority then
+	    return false
+	end
+	-- current を差し替えれば、前の job は次に起きた時に再開されない
+    end
+    seq = seq + 1
+    local job = {
+	id = seq,
+	name = name,
+	priority = priority,
+	interruptible = opts.interruptible ~= false,
+	co = coroutine.create(fn),
+	started = platform.clock(),
+    }
+    lane_cos[job.co] = true
+    current = job
+    platform.schedule(function() drive(job) end)
+    return true
+end
+
+-- 走っているものを中断する。force なら interruptible=false のものも止める。
+-- 止めたら true
+function M.cancel(force)
+    if current == nil then
+	return false
+    end
+    if not current.interruptible and not force then
+	return false
+    end
+    current = nil
+    return true
+end
+
+function M.busy()
+    return current ~= nil
+end
+
+-- 走っているものの名前・優先度・経過秒。無ければ nil
+function M.current()
+    if current == nil then
+	return nil
+    end
+    return current.name, current.priority, platform.clock() - current.started
+end
+
+-- sec 秒待つ。レーンの中なら中断を効かせる。レーンの外 (移行前の呼び出し元)
+-- からはただの sleep になる。
+-- 自分自身が中断された後 (中で runner.start / cancel を呼んだ時) も
+-- レーンの中として yield する。drive がそこで再開をやめる
+function M.wait(sec)
+    if lane_cos[coroutine.running()] then
+	coroutine.yield(WAIT, sec)
+    else
+	platform.sleep(sec)
+    end
+end
+
+-- pred() が真になるまで待つ。真になったら true、timeout 秒過ぎたら false
+function M.wait_until(pred, timeout, interval)
+    interval = interval or 0.1
+    local deadline = platform.clock() + timeout
+    while true do
+	if pred() then
+	    return true
+	end
+	if platform.clock() >= deadline then
+	    return false
+	end
+	M.wait(interval)
+    end
+end
+
+return M
