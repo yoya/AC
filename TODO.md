@@ -14,7 +14,7 @@
 2. **`event.lua` と `incoming/text.lua` の統合** — 2 ファイル → 1 ファイル
 3. **`AC.lua` の分割** — 新規ファイルなので既存を壊さない
 4. **逆参照の除去** — 3 が終われば `.AC` / `.parent` / `__AC` は引数渡しに置き換えられる
-5. **sleep の分類とガードの一本化** — C の関数にコメントを付け、世代番号方式に揃える
+5. **tick と実行レーンの分離** — 下の「sleep とガード」の段階 1〜5。他より優先する
 6. **グローバル関数の local 化** — `.luacheckrc` の `legacy_globals` を空にする
 7. **重複の統合**
 
@@ -85,23 +85,47 @@ help は今ハンドラ内に散っている文字列から自動生成する。
 
 ---
 
-## sleep とガード
+## sleep とガード（tick と実行レーンの分離）
 
-- `tick_serial` が例外で落ちると、tick を回している coroutine ごと死んでアドオンが
-  リロードまで沈黙する。`AC.lua` の `tick_running` + `TICK_STUCK_SEC` はこれを直す
-  つもりで入っているが、tick は while ループひとつから逐次に呼ばれるだけなので
-  ガードには到達せず、働いていない。直すなら tick を毎回別の coroutine として起こし、
-  時刻ベースのガードで見張る形にする
-- 二重起動ガードが 4 系統ある。世代番号方式に 1 本化する
+方針は ARCHITECTURE.md §3。段階ごとにコミットし、実機で確認してから次へ進む。
+
+1. **`runner.lua` を作る** — 単体テスト付き。まだどこからも使わない。
+   `ac runner probe` で、レーンの中から Windower の `coroutine.sleep` を呼んだ時に
+   何が起きるか（`coroutine.resume` まで何が yield されてくるか）を実機で確かめる。
+   結果次第で、移行前の関数（中で `coroutine.sleep` するもの）をレーンの中から
+   そのまま呼べるかが決まる
+2. **tick の経路から sleep を抜く** — 下の表のものをレーンに移す。
+   済んだら tick を pcall で包み、`tick_running` / `TICK_STUCK_SEC` を消す
+3. **`task.lua` を `os.clock` にする** — duration を、0x028 の詠唱完了 / 中断で
+   早く終われるようにする（`task.on_magic_start` / `on_magic_interrupted` が既にある）
+4. **移動・自動ルート・addon command をレーンに載せる** — 二重起動ガード 4 系統を消す
+5. **残りの固定 sleep を観測ベースにする** — synergy / garden / patrol など。
+   1 つずつ計装してから置き換える
+
+### tick の経路で sleep しているもの（段階 2 の対象）
+
+| 場所 | 待ち |
+|---|---|
+| `ws.exec` | 2 秒 |
+| `ac/equip` の装備送信後 | 1 秒（`job/COR.lua` がこれを当てにしている） |
+| `ac/target` の inject 後 | `INJECT_WAIT_SEC` |
+| `role/Healer` | 2 秒 |
+| `job/BRD` のピアニッシモ | 2 秒 |
+| `prob` | t 秒 |
+| `role/Follower` の追従ステップ / `<bt>` 待ち | ステップ時間 / 0.3 秒 |
+| `role/Leader` の停止 / `io/net.target_by_mob_ex` | 0.2 秒 / 最大 14 秒 |
+| `battle.lua` のロックオン後退 | 0.2 + 0.5 秒 |
+| `io/ipc.send_party` | 0.2 秒 × 人数 |
+| `AC.lua` の `idle_function`（トレード・売却） | 数分 |
+
+### 置き換える二重起動ガード（段階 2・4）
 
 | 場所 | 今の手法 |
 |---|---|
-| `AC.lua` の tick | `tick_running` + `TICK_STUCK_SEC` で強制解除 |
+| `AC.lua` の tick | `tick_running` + `TICK_STUCK_SEC`（働いていない。逐次ループなので到達しない） |
 | `ac/move.lua` | `M.auto` シングルトン + `M.auto_seq` 世代番号 |
 | `zone/change.lua` | `M.auto_move_seq` 世代番号 + `is_current()` |
 | `zone/256_WestAdoulin.lua` | `selljunk_running` フラグ |
-
-- C の関数にコメント 1 行目の最大ブロック時間を付けて回る
 
 ---
 

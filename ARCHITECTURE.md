@@ -56,36 +56,60 @@ pull.lua     + pull/        works.lua + works/   utils.lua + utils/
 
 **これがこのアドオンの一番大きな構造的問題。**
 
-tick は単一の coroutine で回っている（`AC.lua` の `load` で `coroutine.schedule`）。
-`coroutine.sleep` はコード全体に散らばっていて、そのどれもが**アドオン全体を止める**。
-tick 周期は名目値でしかない。
+### 何が起きているか
 
-`pcall` で囲めない。Lua 5.1 では pcall（C 関数）の内側から `coroutine.sleep` の
-yield ができず `attempt to yield across metamethod/C-call boundary` になる。
-`AC.lua` の tick 再入ガードが「経過時間で強制解除」という形なのはこの為。
+- tick は単一の coroutine で回っている（`AC.lua` の `load` で `coroutine.schedule`）。
+  tick の経路で `coroutine.sleep` すると、そのあいだ task・WS・ケアルの判断が全部止まる。
+  tick 周期は名目値でしかない
+- tick とは別に、addon command・zone change・ipc message のハンドラがそれぞれ自分の
+  coroutine で sleep しながら入力を送る。tick の task 送信と排他されていない
+- `task.lua` は `os.time()`（1 秒単位）で delay / duration / period を測っている
+- 待ちの多くが「状態を見て待つ」ではなく「秒数を決め打ちで待つ」
 
-### 3 つに分ける
+`pcall` で囲めないのも sleep のせい。Lua 5.1 では pcall（C 関数）の内側から
+`coroutine.sleep` の yield ができず `attempt to yield across metamethod/C-call boundary`
+になる。
 
-| | 定義 | tick から直接呼んでよいか |
+### 判断と実行を分ける
+
+| | 役割 | sleep |
 |---|---|---|
-| **A. 即時** | sleep しない。問い合わせ・判定・状態の読み書き | よい |
-| **B. 短時間** | sleep するが上限 1 秒 | よい。ただし 1 tick の合計が `control.period` を超えないよう呼ぶ側が見る |
-| **C. 長時間** | 1 秒を超える。上限なし | **いけない**。「起動して抜ける」形にする |
+| **tick** | 状態を読み、次にやることを決める | **しない**。しないので pcall で包める |
+| **実行レーン**（`runner.lua`） | キャラを操作する処理を、同時に 1 本だけ走らせる | `runner.wait` / `runner.wait_until` でだけ待つ |
 
-**C を呼ぶ関数は C になる。** 伝播するので、A/B のつもりの関数に C を混ぜない。
+キャラを操作する処理 = `/input` の送信、キー、ターゲット、移動、メニュー操作。
+FFXI のキャラは一度に 1 つのことしかできないので、レーンも 1 本にする。
 
-### C の呼び方
+- 起動は `runner.start(name, fn, {priority=..., interruptible=...})`。
+  優先度は `task.lua` と同じ並び（1 が最優先）
+- 走っているものより優先度が高ければ、走っているものを中断して起動する。
+  同じか低ければ起動しない（false が返る）。キューには積まない。
+  tick が次の周期で判断し直すので、古い要求が後から動くことはない
+- 中断は「次に `runner.wait` から戻る時点で、もう再開しない」こと。
+  Lua の coroutine は外から殺せないので即時ではない。待ちの途中で止まるので、
+  待ちと待ちの間の処理が半分だけ実行されることはない
+- メニューやトレードの UI 操作のように途中で止めると UI が残るものは
+  `interruptible=false` にする。`ac stop` の `runner.cancel(true)` だけが止められる
+- `fn` の中で起きたエラーはレーンが捕まえて表示し、レーンを空ける
 
-`ac/move` と `zone/change` が既にやっている形に揃える:
+`ac/move` の `M.auto` + `M.auto_seq`、`zone/change` の `is_current()`、
+`AC.lua` の `tick_running`、`zone/256_WestAdoulin.lua` の `selljunk_running` は、
+レーンの世代管理に置き換えて消す。
 
-1. 起動側が世代番号を進め、実行中フラグを立てる（`ac_move.auto` / `M.auto_seq`）
-2. 実行中は tick の該当分岐を丸ごと飛ばす（`AC.lua` の `if ac_move.auto then` がこれ）
-3. 中断は世代番号の不一致で判定する（`zone/change.lua` の `is_current()` クロージャが
-   一番よくできている。これを手本にする）
+### 時刻
+
+秒未満を扱う時刻は `os.clock()` で測る（`battle.lua` で既に使っている）。
+`os.time()` は表示と日付用。
 
 ### 書き方の規約
 
-**C の関数は、コメントの 1 行目に最大ブロック時間を書く。** grep できる形にしておく。
+- `coroutine.sleep` を直接呼ぶのは `runner.lua` の中だけ。それ以外は `runner.wait`
+- 固定秒の待ちより `runner.wait_until(条件, 上限秒)` を使う。条件が分からないうちは
+  先に計装して、何が観測できるかを確かめる
+- event / addon command のハンドラの中で sleep しない。`runner.start` して抜ける
+
+**移行が済むまでの長時間ブロック（C）の関数は、コメントの 1 行目に最大ブロック時間を書く。**
+grep できる形にしておく。
 
 ```lua
 -- 最大 14 秒ブロックする。tick から直接呼ばない
