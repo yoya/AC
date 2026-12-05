@@ -162,6 +162,11 @@ M.exec = function()
         return
     end
     local player = windower.ffxi.get_player()
+    -- 積んでから実行までの間に、前の WS で TP を使い切っていることがある。
+    -- 古い要求のまま撃つと「TPが不足」「技は使えなかった」になる
+    if player == nil or player.vitals.tp < 1000 then
+        return
+    end
 --    print(player.vitals.tp)
 --    if mob.hpp < math.random(30, 33) and -- 醴泉島かえる
     --    if mob.hpp < math.random(3,5) and -- ウォーAPEXかえる
@@ -178,8 +183,8 @@ M.exec = function()
     end
     windower.ffxi.run(false)
     command.send('input /ws ' .. wsname .. ' ' .. target)
-    -- 次の魔法まで 2 秒空ける (1 秒だと失敗する)。これは task の duration が
-    -- 守る (battle/melee の tick_request_ws)。ここで寝ると戦闘の判断も止まる
+    -- 次の魔法まで 3 秒空ける。これは task の duration が守る
+    -- (battle/melee の tick_request_ws)。ここで寝ると戦闘の判断も止まる
 end
 
 M.init = function()

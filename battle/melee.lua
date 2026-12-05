@@ -190,8 +190,10 @@ end
 --- WS をタスクに積む。
 local function tick_request_ws()
     -- period の既定 10秒 では TP が余る。3秒に1回まで許す
-    -- duration 2: WS の後、次の魔法まで 2 秒空ける (1 秒だと失敗する)
-    local params = { level = actask.PRIORITY_HIGH, period = 3, duration = 2 }
+    -- duration 3: WS の後、次の魔法まで 3 秒空ける。2 秒だと「魔法を唱える
+    -- ことができない」になる (ログで確認)。以前の ws.exec の sleep 2 秒 +
+    -- 次の tick で、実際に空いていたのも 3 秒前後だった
+    local params = { level = actask.PRIORITY_HIGH, period = 3, duration = 3 }
     actask.set_task_ex("//ws exec", params)
 end
 
