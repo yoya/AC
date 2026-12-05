@@ -26,6 +26,8 @@ local task_table = {
 --ex) [M.PRIORITY_HIGH]   = { task1, task2, ... },
 
 local task_period_table = {}
+-- 時刻はすべて os.clock() (秒未満まで測れる壁時計。実機確認済み)。
+-- os.time() は 1 秒単位なので、duration=2 が 1〜3 秒にばらついていた
 -- ex) command => { time=次に実行できる時刻, eachfight=戦闘毎にリセットするか }
 
 -- new_task
@@ -67,7 +69,7 @@ M.reset_by_fight = function()
     -- eachfight が true のタスクをキューから外し、再使用タイマーをリセットする
     -- (prob.lua が新しい戦闘用に積み直す)
     -- 実行済みのタスクはキューに残っていないので、再使用タイマー側を走査する
-    local now = os.time()
+    local now = os.clock()
     for _, p in pairs(task_period_table) do
 	if p.eachfight == true then
 	    p.time = now - 1
@@ -113,7 +115,7 @@ function M.set_task(level, task)
     end
     table.insert(task_table[level], task)
     local c = task.command
-    local t = os.time() + task.delay
+    local t = os.clock() + task.delay
     local p = task_period_table[c]
     if p == nil then
 	task_period_table[c] = { time=t, eachfight=task.eachfight }
@@ -217,7 +219,7 @@ end
 -- キューから捨てて次を探す (再使用タイマーは進めない)。残しておくと、待っている
 -- 間に条件が消えても後で古いタスクが発動するので、まだ要るなら呼ぶ側が積み直す
 function M.get_task(ready)
-    local now = os.time()
+    local now = os.clock()
     for level = PRIORITY_FIRST, PRIORITY_LAST do
 	local tasks = task_table[level]
 	local i = 1
@@ -250,7 +252,7 @@ local casting_magic = nil  -- 詠唱中の last_magic。手で唱えた魔法な
 -- 自分の詠唱が始まった (0x028)。last_magic の魔法かを確かめる
 function M.on_magic_start(spell_ja)
     casting_magic = nil
-    if last_magic ~= nil and os.time() - last_magic.time < 10 and
+    if last_magic ~= nil and os.clock() - last_magic.time < 10 and
 	string.find(last_magic.task.command, '/ma '..spell_ja..' ', 1, true) then
 	casting_magic = last_magic
     end
@@ -266,7 +268,7 @@ local function retry_magic(m, reason)
     t.retried = true
     -- 実行時に付いた再使用待ちを置き直す。同じコマンドがキューに
     -- 残っていて set_task が重複で弾いても、5 秒後に動くように
-    task_period_table[c] = { time=os.time() + MAGIC_RETRY_DELAY,
+    task_period_table[c] = { time=os.clock() + MAGIC_RETRY_DELAY,
 			     eachfight=t.eachfight }
     M.set_task(m.level, t)
     if control.debug then
@@ -288,16 +290,16 @@ end
 -- 分からない。送った直後に届いた時だけ、最後に送った魔法の失敗とみなす
 incoming_text.add_listener("魔法を唱えることができない", function()
     local m = last_magic
-    if m == nil or os.time() - m.time > 3 then
+    if m == nil or os.clock() - m.time > 3 then
 	return
     end
     last_magic = nil  -- 同じ失敗で二度積まない
     retry_magic(m, "詠唱失敗")
 end)
 
-local tick_next_time = os.time()
+local tick_next_time = os.clock()
 M.tick = function()
-    local now = os.time()
+    local now = os.clock()
     if now < tick_next_time then
 	return
     end
@@ -313,7 +315,7 @@ M.tick = function()
     local o = string.find(c, '//')  -- 頭が // のコマンドは特別扱い
     if o == nil or o > 1 then
 	local io_chat = require('io/chat')
-	local datetime = os.date("%X", now)
+	local datetime = os.date("%X")
 	if control.debug then
 	    io_chat.printf("[%s]task.command: %s", datetime, c)
 	end
@@ -354,7 +356,7 @@ function M.print()
 	for i, task in ipairs(taskArr) do
 	    local c = task.command
 	    local p = task_period_table[c]
-	    io_chat.print(task, p == nil or p.time <= os.time())
+	    io_chat.print(task, p == nil or p.time <= os.clock())
 	end
     end
 end
