@@ -94,15 +94,23 @@ help は今ハンドラ内に散っている文字列から自動生成する。
    （秒数は渡らない）ので、レーンが代わりに寝ることはできない。そこで
    `coroutine.sleep` を全部 `runner.wait` に置き換えた（レーンの外ではただの sleep）。
    `os.clock` は壁時計で進むことも確認した
-2. **tick の経路から sleep を抜く** — 下の表のものをレーンに移す。
-   済んだら tick を pcall で包み、`tick_running` / `TICK_STUCK_SEC` を消す
-3. **`task.lua` を `os.clock` にする** — duration を、0x028 の詠唱完了 / 中断で
-   早く終われるようにする（`task.on_magic_start` / `on_magic_interrupted` が既にある）
+2. **tick の経路から sleep を抜く** — 一部済み。`ac tick stat` で実測し、長く
+   止めていた `prob.send_command_prob`（最大 8 秒）と `ws.exec`（2 秒）の sleep を
+   外して task の duration に任せた。tick 1 回の最大は 5〜9 秒 → 1.4 秒以下。
+   残りは下の表の 1 秒以下のもの。これもレーンに移せたら tick を pcall で包み、
+   `tick_running` / `TICK_STUCK_SEC` を消す。
+   sleep が偶然守っていたことは、外すと表に出る。今回出たのは
+   「詠唱中に動く」「古い WS 要求で撃つ」「WS 直後の魔法」「/attack の連打」で、
+   どれも状態を見る形で直した（`task.busy`、`ws.exec` の TP 確認、
+   `ac_target.send_attack`）
+3. **`task.lua` を `os.clock` にする** — os.clock 化は済み。残りは duration を、
+   0x028 の詠唱完了 / 中断で早く終われるようにすること
+   （`task.on_magic_start` / `on_magic_interrupted` が既にある）
 4. **移動・自動ルート・addon command をレーンに載せる** — 二重起動ガード 4 系統を消す
 5. **残りの固定 sleep を観測ベースにする** — synergy / garden / patrol など。
    1 つずつ計装してから置き換える
 
-### tick の経路で sleep しているもの（段階 2 の対象）
+### tick の経路で sleep しているもの（段階 2 の対象。`prob` と `ws.exec` は済み）
 
 | 場所 | 待ち |
 |---|---|
