@@ -318,13 +318,14 @@ M.tick = function()
     -- windower.ffxi.run(false)
     -- runner.wait(0.25)
     -- io_chat.print("TASK command:"..task.command, task.duration)
+    -- // のコマンドも出す。失敗メッセージとの突き合わせに使う
+    if control.debug then
+	local io_chat = require('io/chat')
+	io_chat.printf("[%s]task.command: %s (duration %s)", os.date("%X"), c,
+		       tostring(task.duration))
+    end
     local o = string.find(c, '//')  -- 頭が // のコマンドは特別扱い
     if o == nil or o > 1 then
-	local io_chat = require('io/chat')
-	local datetime = os.date("%X")
-	if control.debug then
-	    io_chat.printf("[%s]task.command: %s", datetime, c)
-	end
 	command.send(c)
 	if string.find(c, '/ma ', 1, true) then
 	    last_magic = { level=level, task=task, time=now }
