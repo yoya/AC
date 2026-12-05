@@ -2,7 +2,6 @@
 -- 確率的なコマンド実行
 
 local utils = require 'utils'
-local runner = require 'runner'
 local acjob = require 'job'
 local merge_lists = utils.table.merge_lists
 local task = require 'task'
@@ -87,7 +86,7 @@ M.send_command_prob = function(table, period)
         if M.prob_recast_time[c] == nil then
             if pp < rnd and rnd <= pn then
 --                windower.ffxi.run(false)
---                runner.wait(0.5)
+--                coroutine.sleep(0.5)
                 -- command.send(c)
 		local level
 		if p >= 1000 then
@@ -106,9 +105,9 @@ M.send_command_prob = function(table, period)
                 M.prob_recast_time[c] = { }
 		M.prob_recast_time[c][1] = os.time() + r
 		M.prob_recast_time[c][2] = f  -- 戦闘毎にリセットするかフラグ
-                if t > 0 then
-                    runner.wait(t)
-                end
+		-- t 秒の間隔は task の duration が守る。ここで寝ても、コマンドを
+		-- 送るのは次の tick の task.tick なので間隔の役には立たず、
+		-- 戦闘の判断を t 秒止めるだけだった (ac tick stat で最大 8 秒)
                 return true
             end
             pp = pn
