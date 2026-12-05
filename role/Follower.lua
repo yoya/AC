@@ -410,7 +410,7 @@ local attack_enemy = function(mob, item_level)
     end
     -- /attack は距離に関係なく通る。近接の間合いまで詰めてから撃っていた頃は、
     -- 到着するまでの 1〜2 tick 参戦できなかった。掴めた時点で撃つ
-    command.send('input /attack <t>')
+    ac_target.send_attack('input /attack <t>', mob)
     task.reset_by_fight()
     -- 撃った後もこの tick のうちに寄っておく。次の tick からは status が
     -- ENGAGED になり、間合いは battle/melee.tick_approach_enemy が詰める
@@ -502,10 +502,12 @@ function M.tick_idle(player, me)
         local reason = attack_enemy(enemy, player.item_level)
         -- 見つけた敵に撃っても交戦にならない (掴めない等) 時は、クライアントの
         -- <bt> でタゲを合わせ直して撃つ。IL待機はわざと待っているので除く
-        if count_stuck(enemy) >= STUCK_RETRY_BT and
-            reason ~= "IL待機" and target_bt(leader, me_pos) ~= nil then
-            command.send('input /attack <t>')
-            task.reset_by_fight()
+        if count_stuck(enemy) >= STUCK_RETRY_BT and reason ~= "IL待機" then
+            local bt = target_bt(leader, me_pos)
+            if bt ~= nil then
+                ac_target.send_attack('input /attack <t>', bt)
+                task.reset_by_fight()
+            end
         end
         acprob.clear_prob_recast_time()
     else

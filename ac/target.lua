@@ -17,6 +17,7 @@ local runner = require 'runner'
 local io_net = require 'io/net'
 local io_chat = require 'io/chat'
 local keyboard = require 'keyboard'
+local command = require 'command'
 
 -- 掴めなかった回数。これだけ続いたらタゲを落として掴み直す
 local fail_count = 0
@@ -86,6 +87,25 @@ end
 
 --- 狙うのをやめる。次に want した時の為に失敗回数を戻すだけで、
 --- <t> は触らない (外すのは release の仕事)
+-- 交戦の要求 (/attack) を送った敵と時刻
+local ATTACK_RESEND_SEC = 3
+local last_attack = { index = nil, t = 0 }
+
+-- 交戦の要求を送る。送ったら true。
+-- 同じ敵に ATTACK_RESEND_SEC 秒以内に送っていたら送らない。交戦が成立して
+-- status が変わるまで 1 秒以上かかる事があり、毎 tick 送ると「そのコマンドは
+-- 実行できない。少し時間をおいてから」で弾かれる (計装で確認)
+function M.send_attack(c, mob)
+    local now = os.clock()
+    if mob ~= nil and last_attack.index == mob.index and
+	now - last_attack.t < ATTACK_RESEND_SEC then
+	return false
+    end
+    last_attack = { index = mob ~= nil and mob.index or nil, t = now }
+    command.send(c)
+    return true
+end
+
 function M.clear()
     fail_count = 0
 end

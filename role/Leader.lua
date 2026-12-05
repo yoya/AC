@@ -5,7 +5,6 @@ local M = {}
 
 local control = require 'control'
 local runner = require 'runner'
-local command = require 'command'
 local task = require 'task'
 local utils = require 'utils'
 local acmob = require 'mob'
@@ -128,7 +127,7 @@ function M.tick_idle(player, me)
     -- まま毎 tick 送ると、倒した敵の後にオートターゲットで乗った味方などを
     -- 撃ち続けて「攻撃対象ではありません」が出続ける
     if control.attack and mob ~= nil then
-        command.send('input /attack on')
+        ac_target.send_attack('input /attack on', mob)
         acprob.clear_prob_recast_time()
         task.reset_by_fight()
     end
