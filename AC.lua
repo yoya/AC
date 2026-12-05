@@ -13,6 +13,7 @@ local packets = require 'packets'
 local utils = require 'utils'
 local command = require 'command'
 local task = require 'task'
+local runner = require 'runner'
 local works = require 'works'
 local contents = require 'contents'
 contents.AC = M
@@ -898,6 +899,34 @@ local cmd_timer = function(arg1)
     io_chat.info(">>> Time End <<<", period)
 end
 
+-- 実行レーンの様子を見る。probe は実機での確認用 (TODO.md「sleep とガード」段階 1)
+local cmd_runner = function(arg1)
+    if arg1 == 'probe' then
+	runner.start("probe", function()
+	    -- runner.wait が実時間でどれだけ待つか。os.clock が壁時計かも見る
+	    local c0, t0 = os.clock(), os.time()
+	    runner.wait(3)
+	    io_chat.infof("runner probe: wait(3) -> os.clock %.2f秒 os.time %d秒",
+			  os.clock() - c0, os.time() - t0)
+	    -- レーンの中から Windower の coroutine.sleep を直接呼ぶとどうなるか。
+	    -- 想定外の yield ならレーンが中身を表示して止める
+	    io_chat.info("runner probe: coroutine.sleep(0.5) を直接呼ぶ")
+	    c0 = os.clock()
+	    coroutine.sleep(0.5)
+	    io_chat.infof("runner probe: coroutine.sleep から戻った %.2f秒", os.clock() - c0)
+	end, {priority=runner.PRIORITY_TOP})
+    elseif arg1 == 'cancel' then
+	io_chat.info("runner cancel:", tostring(runner.cancel(true)))
+    else
+	local name, priority, sec = runner.current()
+	if name == nil then
+	    io_chat.info("runner: idle")
+	else
+	    io_chat.infof("runner: %s priority=%d %.1f秒", name, priority, sec)
+	end
+    end
+end
+
 function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
     local player = windower.ffxi.get_player()
     local me = windower.ffxi.get_mob_by_target("me")
@@ -1274,6 +1303,8 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
     elseif subcommand == 'test' then
         print("test command")
         acmob.PartyTargetMob()
+    elseif subcommand == 'runner' then
+	cmd_runner(arg1)
     elseif subcommand == 'tick' then
 	local period = tonumber(arg1, 10)
 	if period ~= nil and 0.1 < period and period < 10 then
@@ -1350,6 +1381,7 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	io_chat.print('    record char|spells - Record Status to LogFile')
 	io_chat.print('    reload             - Reload AC process')
 	io_chat.print('    roundtrip <period> - RoundTrip zone')
+	io_chat.print('    runner [probe|cancel] - Show/test action lane')
         io_chat.print('    show mob|...       - Show something')
 	io_chat.print('    tick <period>      - Change tick period')
         io_chat.print('    use silt|...       - Use Item')
