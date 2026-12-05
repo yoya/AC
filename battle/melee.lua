@@ -190,7 +190,8 @@ end
 --- WS をタスクに積む。
 local function tick_request_ws()
     -- period の既定 10秒 では TP が余る。3秒に1回まで許す
-    local params = { level = actask.PRIORITY_HIGH, period = 3 }
+    -- duration 2: WS の後、次の魔法まで 2 秒空ける (1 秒だと失敗する)
+    local params = { level = actask.PRIORITY_HIGH, period = 3, duration = 2 }
     actask.set_task_ex("//ws exec", params)
 end
 

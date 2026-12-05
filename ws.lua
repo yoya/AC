@@ -2,7 +2,6 @@
 
 require('functions')
 local res_name = require 'res_name'
-local runner = require 'runner'
 local utils = require 'utils'
 local command = require 'command'
 local io_chat = require 'io/chat'
@@ -179,7 +178,8 @@ M.exec = function()
     end
     windower.ffxi.run(false)
     command.send('input /ws ' .. wsname .. ' ' .. target)
-    runner.wait(2) -- 1秒だと次唱える魔法に失敗する
+    -- 次の魔法まで 2 秒空ける (1 秒だと失敗する)。これは task の duration が
+    -- 守る (battle/melee の tick_request_ws)。ここで寝ると戦闘の判断も止まる
 end
 
 M.init = function()
