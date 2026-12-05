@@ -362,7 +362,64 @@ local tick_started = 0
 -- 売却などで数分かかることがあるので余裕を持たせる
 local TICK_STUCK_SEC = 300
 
+-- tick の各部分がどれだけ止めているかの計測 (ac tick stat)。
+-- sleep をレーンへ移す順番を決めるため。TODO.md「sleep とガード」段階 2
+-- name => { n=回数, sum=合計秒, max=最大秒, over=1 秒を超えた回数 }
+local tick_stat = {}
+local tick_stat_since = os.clock()
+local last_tick_start = nil
+
+local function tick_stat_add(name, sec)
+    local st = tick_stat[name]
+    if st == nil then
+	st = { n=0, sum=0, max=0, over=0 }
+	tick_stat[name] = st
+    end
+    st.n = st.n + 1
+    st.sum = st.sum + sec
+    if sec > st.max then
+	st.max = sec
+    end
+    if sec > 1 then
+	st.over = st.over + 1
+    end
+end
+
+local function timed(name, fn, ...)
+    local c0 = os.clock()
+    local r = fn(...)
+    tick_stat_add(name, os.clock() - c0)
+    return r
+end
+
+local function tick_stat_show()
+    local names = {}
+    for name, _ in pairs(tick_stat) do
+	table.insert(names, name)
+    end
+    table.sort(names, function(a, b) return tick_stat[a].sum > tick_stat[b].sum end)
+    io_chat.infof("tick stat: %.0f 秒間 (period=%.1f)", os.clock() - tick_stat_since,
+		  control.period)
+    for _, name in ipairs(names) do
+	local st = tick_stat[name]
+	io_chat.printf("  %-14s n=%5d sum=%7.1f max=%5.2f avg=%5.2f >1s=%d",
+		       name, st.n, st.sum, st.max, st.sum / st.n, st.over)
+    end
+end
+
+local function tick_stat_reset()
+    tick_stat = {}
+    tick_stat_since = os.clock()
+    last_tick_start = nil
+end
+
 function tick()
+    local c0 = os.clock()
+    if last_tick_start ~= nil then
+	-- tick の開始から次の開始まで。理想は control.period
+	tick_stat_add("(interval)", c0 - last_tick_start)
+    end
+    last_tick_start = c0
     if tick_running then -- 二重に動かないガード
         if os.time() - tick_started < TICK_STUCK_SEC then
             return
@@ -375,8 +432,9 @@ function tick()
     tick_serial()
     -- tick_serial はどこでも return するので、走行の後始末はここでやる。
     -- 「誰も走りたいと言わなかった tick なら止める」
-    ac_move.apply_run()
+    timed("apply_run", ac_move.apply_run)
     tick_running = false
+    tick_stat_add("(tick)", os.clock() - c0)
 end
 
 function tick_serial()
@@ -388,10 +446,10 @@ function tick_serial()
 	-- エリアチェンジ時に me ターゲットできない
 	return
     end
-    zone_change.warp_handler_tick()
-    aczone.tick(player)
-    contents.tick(player)
-    task.tick()
+    timed("warp_handler", zone_change.warp_handler_tick)
+    timed("zone", aczone.tick, player)
+    timed("contents", contents.tick, player)
+    timed("task", task.tick)
     -- 読み込み中に走ったり装備・魔法を出すと、背景が出ないまま操作不能に
     -- なり、POL ごと落ちる事がある。warp_handler_tick は座標の跳びを
     -- 追い続ける必要があるので、この手前までは回す
@@ -399,7 +457,7 @@ function tick_serial()
         return
     end
     if not control.auto then
-        if battle.reactive_tick(player) then
+        if timed("reactive", battle.reactive_tick, player) then
             -- 反撃で交戦したら auto に切り替え、WS/JA/MA やフォロワーの参戦は
             -- auto の仕組みに任せる。attack は off にして、倒した後に別の敵を
             -- 探しに行かないようにする (ac attack off 相当)。
@@ -413,10 +471,10 @@ function tick_serial()
     --
     -- ここからは control.auto のみ
     --
-    ac_equip.tick(player)
-    acjob.tick(player)
+    timed("equip", ac_equip.tick, player)
+    timed("job", acjob.tick, player)
     -- リーダーだけが送る。フォロワーはこれで参戦する敵を知る
-    io_ipc.publish_enemy()
+    timed("publish_enemy", io_ipc.publish_enemy)
     -- クリスタルはカバンに仕舞う
     if acitem.check_bags_freespace() then
         for i, id in pairs(crystal_ids) do
@@ -429,19 +487,19 @@ function tick_serial()
     -- https://github.com/Windower/Resources/blob/master/resources_data/statuses.lua
     if player.status == pstatus.IDLE or player.status == pstatus.MOUNTED then
 	--- 待機中
-	idle_function()
+	timed("idle_function", idle_function)
 	if ac_move.auto then  -- automove 中
 	    pull.base_pos = {x=0, y=0, z=0}
 	    get_mob_position(pull.base_pos, "me")  -- start pos を更新
 	else -- automove 中は敵を探索して戦ったり、所定の位置に戻ったりしない
 	    if iam_leader() == true or control.puller then
-		role_Leader.tick_idle(player, me)
+		timed("leader_idle", role_Leader.tick_idle, player, me)
 	    elseif iam_leader() == false then
-		role_Follower.tick_idle(player, me)
+		timed("follower_idle", role_Follower.tick_idle, player, me)
 	    end
 	end
     elseif player.status == pstatus.ENGAGED then  -- 戦闘中
-	battle.tick(player, me)
+	timed("battle", battle.tick, player, me)
     elseif player.status == pstatus.DEAD then  -- 死亡
     elseif player.status == pstatus.EVENT then  -- イベント中
     elseif player.status == pstatus.RESTING then  -- 休憩中
@@ -1304,6 +1362,13 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
         acmob.PartyTargetMob()
     elseif subcommand == 'runner' then
 	cmd_runner(arg1)
+    elseif subcommand == 'tick' and arg1 == 'stat' then
+	if arg2 == 'reset' then
+	    tick_stat_reset()
+	    io_chat.info("tick stat: reset")
+	else
+	    tick_stat_show()
+	end
     elseif subcommand == 'tick' then
 	local period = tonumber(arg1, 10)
 	if period ~= nil and 0.1 < period and period < 10 then
@@ -1383,6 +1448,7 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	io_chat.print('    runner [probe|cancel] - Show/test action lane')
         io_chat.print('    show mob|...       - Show something')
 	io_chat.print('    tick <period>      - Change tick period')
+	io_chat.print('    tick stat [reset]  - Show blocking time in tick')
         io_chat.print('    use silt|...       - Use Item')
         io_chat.print('    ws any|...         - Change weapon skill')
         io_chat.print('    help               - Displays this help text')
