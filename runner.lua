@@ -39,6 +39,12 @@ end
 
 local WAIT = {}  -- runner.wait の yield の目印
 
+-- レーンの外の wait を見張る関数 (ac tick stat の計装用)。nil で外す
+local wait_observer = nil
+function M.set_wait_observer(fn)
+    wait_observer = fn
+end
+
 local seq = 0
 local current = nil  -- { id, name, priority, interruptible, co, started }
 -- レーンで動かした coroutine。中断済みのものも含む
@@ -128,6 +134,9 @@ function M.wait(sec)
     if lane_cos[coroutine.running()] then
 	coroutine.yield(WAIT, sec)
     else
+	if wait_observer ~= nil then
+	    wait_observer(sec)
+	end
 	platform.sleep(sec)
     end
 end

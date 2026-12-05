@@ -368,6 +368,33 @@ local TICK_STUCK_SEC = 300
 local tick_stat = {}
 local tick_stat_since = os.clock()
 local last_tick_start = nil
+-- tick の中で呼ばれた runner.wait。呼び出し元 => { n=回数, sum=合計秒 }
+local tick_wait_stat = {}
+local tick_co = nil
+
+-- runner.wait から呼ばれる。tick の coroutine の wait だけを、呼び出し元
+-- 3 段 (wait を呼んだ所 < その呼び出し元 < ...) ごとに数える
+local function tick_wait_observer(sec)
+    if coroutine.running() ~= tick_co then
+	return
+    end
+    local where = {}
+    for level = 3, 5 do  -- 1: この関数, 2: runner.wait
+	local info = debug.getinfo(level, "Sl")
+	if info == nil then
+	    break
+	end
+	table.insert(where, info.short_src..":"..tostring(info.currentline))
+    end
+    local key = table.concat(where, " < ")
+    local st = tick_wait_stat[key]
+    if st == nil then
+	st = { n=0, sum=0 }
+	tick_wait_stat[key] = st
+    end
+    st.n = st.n + 1
+    st.sum = st.sum + sec
+end
 
 local function tick_stat_add(name, sec)
     local st = tick_stat[name]
@@ -405,10 +432,21 @@ local function tick_stat_show()
 	io_chat.printf("  %-14s n=%5d sum=%7.1f max=%5.2f avg=%5.2f >1s=%d",
 		       name, st.n, st.sum, st.max, st.sum / st.n, st.over)
     end
+    local keys = {}
+    for key, _ in pairs(tick_wait_stat) do
+	table.insert(keys, key)
+    end
+    table.sort(keys, function(a, b) return tick_wait_stat[a].sum > tick_wait_stat[b].sum end)
+    io_chat.info("tick 内の runner.wait (多い順に 10 件)")
+    for i = 1, math.min(10, #keys) do
+	local st = tick_wait_stat[keys[i]]
+	io_chat.printf("  n=%4d sum=%6.1f %s", st.n, st.sum, keys[i])
+    end
 end
 
 local function tick_stat_reset()
     tick_stat = {}
+    tick_wait_stat = {}
     tick_stat_since = os.clock()
     last_tick_start = nil
 end
@@ -420,6 +458,8 @@ function tick()
 	tick_stat_add("(interval)", c0 - last_tick_start)
     end
     last_tick_start = c0
+    tick_co = coroutine.running()
+    runner.set_wait_observer(tick_wait_observer)
     if tick_running then -- 二重に動かないガード
         if os.time() - tick_started < TICK_STUCK_SEC then
             return
@@ -435,6 +475,8 @@ function tick()
     timed("apply_run", ac_move.apply_run)
     tick_running = false
     tick_stat_add("(tick)", os.clock() - c0)
+    -- tick の間だけ見張る。load のループが tick の後に寝る分は数えない
+    runner.set_wait_observer(nil)
 end
 
 function tick_serial()
