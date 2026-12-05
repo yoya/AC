@@ -248,6 +248,9 @@ M.routes = {
 	{keys={"up", "enter"}}, -- 出るエリアを選択する
 	{keys={"up", "enter"}}, -- モグガーデン
     },
+    logout = {
+	{x=0, y=0, z=0,desc="ログアウト"}, {command="ac logout"},
+    },
 }
 
 M.essential_points = {
@@ -301,8 +304,11 @@ M.automatic_routes = {
     },
     homepoint_1 = { route="ionis-hp" },
     sun_square = { route="bayld" }, -- ベヤルド交換
-    moghouse_in = { route="house2garden", contents={"Leveling", "Abyssea"},
-		    zone_from=-280},
+    moghouse_in = {
+	{ route="house2garden", contents={"Leveling", "Abyssea"},
+	  zone_from=-280},
+	-- {  route="logout", contents={"Redeem"}, },
+    }
 }
 
 return M
