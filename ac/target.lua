@@ -13,6 +13,7 @@
 local M = {}
 
 local control = require 'control'
+local runner = require 'runner'
 local io_net = require 'io/net'
 local io_chat = require 'io/chat'
 local keyboard = require 'keyboard'
@@ -62,7 +63,7 @@ function M.want(mob)
 	return true  -- 既に掴んでいる。入れ直すとタゲが揺れるので触らない
     end
     io_net.target_by_mob(mob)
-    coroutine.sleep(INJECT_WAIT_SEC)
+    runner.wait(INJECT_WAIT_SEC)
     t = current_target()
     if t ~= nil and t.index == mob.index then
 	fail_count = 0

@@ -2,6 +2,7 @@
 
 require('functions')
 local res_name = require 'res_name'
+local runner = require 'runner'
 local utils = require 'utils'
 local command = require 'command'
 local io_chat = require 'io/chat'
@@ -178,7 +179,7 @@ M.exec = function()
     end
     windower.ffxi.run(false)
     command.send('input /ws ' .. wsname .. ' ' .. target)
-    coroutine.sleep(2) -- 1秒だと次唱える魔法に失敗する
+    runner.wait(2) -- 1秒だと次唱える魔法に失敗する
 end
 
 M.init = function()

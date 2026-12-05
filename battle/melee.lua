@@ -253,7 +253,7 @@ function M.tick(player, me, mob)
     if false and player.sub_job == "WHM" then
         if math.random(1, 100) <= 1 then
 ---            command.send('input /ma インビジ <me>')
----            coroutine.sleep(2)
+---            runner.wait(2)
         end
         return
     end

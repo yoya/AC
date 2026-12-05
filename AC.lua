@@ -108,7 +108,7 @@ local idle_function_trade_items = function(tname, items, wait, enterWaits)
             end
             if acitem.bags_has_item(id) then
                 acitem.bags_to_inventory(id)
-                coroutine.sleep(1)
+                runner.wait(1)
             end
         end
 	io_chat.print("↓ トレード開始 ↓")
@@ -119,25 +119,25 @@ local idle_function_trade_items = function(tname, items, wait, enterWaits)
             if acitem.inventory_has_item(id) then
                 acitem.trade_by_item_id(mob, id)
 		print("trade item:"..id)
-                coroutine.sleep(1)
+                runner.wait(1)
                 io_net.target_by_mob(mob)
 		if (wait-2) > 0 then
-		    coroutine.sleep(wait-2)
+		    runner.wait(wait-2)
 		end
-                coroutine.sleep(1) -- targetからenter まで 1secの間を保証
+                runner.wait(1) -- targetからenter まで 1secの間を保証
                 for _, w in ipairs(enterWaits) do
                     push_keys({"enter"})
 		    print("push enter > coroutine.sleep:"..w)
-                    coroutine.sleep(1)
+                    runner.wait(1)
                     io_net.target_by_mob(mob)
-                    coroutine.sleep(w-1)
+                    runner.wait(w-1)
                 end
             end
         end
 	io_chat.print("↑ トレード終了 ↑")
 	control.auto = false
     end
-    coroutine.sleep(1)
+    runner.wait(1)
 end
 
 -- 金庫まで扱えるモーグリか (モグガーデン)
@@ -193,8 +193,8 @@ local sell_junk_items_in_inventory = function()
             if remain_count % 5 == 0 then
                 io_chat.info("# "..remain_count.."/"..total_count)
             end
-            -- coroutine.sleep(math.random(6,8)/4)  -- 店売りUIガード動く
-	    coroutine.sleep(math.random(7,8)/4)
+            -- runner.wait(math.random(6,8)/4)  -- 店売りUIガード動く
+	    runner.wait(math.random(7,8)/4)
         end
     end
     print("junk sold out", total_count)
@@ -220,7 +220,7 @@ local idle_function_sell_junk_items = function(mob)
 	drop_junk_items_in_inventory()
 	-- sleep しないと落ちる事がある。最後に売った分がかばんから消えるのを
 	-- 待つ意味もあるので、残数を数える前に入れる。
-	coroutine.sleep(2)
+	runner.wait(2)
 	local remain = count_junk_items_remaining(mob)
 	if remain == 0 then
 	    break
@@ -238,7 +238,7 @@ local idle_function_sell_junk_items = function(mob)
 	prev_remain = remain
     end
     control.auto = false
-    coroutine.sleep(1)
+    runner.wait(1)
     io_chat.notice("all売却 end")
 end
 M.idle_function_sell_junk_items = idle_function_sell_junk_items
@@ -250,7 +250,7 @@ function drop_junk_items_in_inventory()
         if item and DropItemIdSet[item.id] == true then
             count = count + 1
 	    windower.ffxi.drop_item(index, item.count)
-	    coroutine.sleep(math.random(6,8)/5)
+	    runner.wait(math.random(6,8)/5)
         end
     end
     if count > 0 then
@@ -470,7 +470,7 @@ local stop = function()
     ac_move.stop()
     works.stop()
     task.all_clear()
-    coroutine.sleep(1)
+    runner.wait(1)
     windower.ffxi.run(false)
     -- command.send('sparks fail')  -- exit_sparks
 end
@@ -635,7 +635,7 @@ local cmd_garden = function(zone, arg1)
 	local moogle = windower.ffxi.get_mob_by_name("Green Thumb Moogle")
 	push_keys({"escape"})
 	command.send("ac move mog")
-	coroutine.sleep(3)
+	runner.wait(3)
 	windower.ffxi.run(false)
 	local greeting = incoming_text.watch("どうしたクポ")
 	-- push_keys({"enter", "enter", "enter"})  -- 空打ち+空打ち+本打ち
@@ -646,10 +646,10 @@ local cmd_garden = function(zone, arg1)
 	    io_chat.warn("モーグリの応答がありません")
 	    return
 	end
-	coroutine.sleep(0.5)  -- 表示からメニューが入力を受けるまでの余裕
+	runner.wait(0.5)  -- 表示からメニューが入力を受けるまでの余裕
 	-- 別の場所に移動したい
 	push_keys({"right", "right", "up", "enter"})
-	coroutine.sleep(0.5)
+	runner.wait(0.5)
 	if arg1 == 'return' or arg1 == 'ret' or arg1 == 'r' then
 	    push_keys({"down", "enter"})          -- 元に戻る
 	elseif arg1 == 'west' or arg1 == 'w' then
@@ -661,11 +661,11 @@ local cmd_garden = function(zone, arg1)
 	local flotsam = windower.ffxi.get_mob_by_name("Flotsam")
 	ac_move.run_to_mob(flotsam)
 	push_keys({"escape"})
-	coroutine.sleep(1)
+	runner.wait(1)
 	io_net.target_by_mob(flotsam)
-	coroutine.sleep(2)
+	runner.wait(2)
 	utils.target_lockon(true)
-	coroutine.sleep(1)
+	runner.wait(1)
 	-- 念入りに
 	windower.ffxi.run(false)
 	io_net.target_by_mob(flotsam)
@@ -673,7 +673,7 @@ local cmd_garden = function(zone, arg1)
 	ac_move.run_to_mob(flotsam)
 	--
 	push_keys({"enter"})
-	coroutine.sleep(1)
+	runner.wait(1)
 	push_keys({"enter"})
     else
 	io_chat.errorf("ac garden in|out|flot", zone)
@@ -697,9 +697,9 @@ local cmd_patrol = function(zone, arg1, arg2)
 	    for i = 1, n do
 		print("Patrol #", i, "/", n)
 		push_keys({"enter"})
-		coroutine.sleep(1)
+		runner.wait(1)
 		push_keys({"enter"})
-		coroutine.sleep(20)
+		runner.wait(20)
 		local zone2 = 0
 		for i = 1, 3 do
 		    zone2 = windower.ffxi.get_info().zone
@@ -708,7 +708,7 @@ local cmd_patrol = function(zone, arg1, arg2)
 		    end
 		    -- おそらくログイン画面のまま
 		    print("maybe, you are in login select")
-		    coroutine.sleep(3)
+		    runner.wait(3)
 		end
 		if zone2 == 0 then  -- おそらくログイン画面のまま
 		    print("maybe, you are in login select !!!!!")
@@ -719,62 +719,62 @@ local cmd_patrol = function(zone, arg1, arg2)
 		if not aczone.in_moghouse(zone2, me) then
 		    print("多分、モグハウスじゃないです zone:", zone2)
 		    command.send('input /logout')  -- 30秒かかる
-		    coroutine.sleep(30 + 1)
+		    runner.wait(30 + 1)
 		    push_keys({"down"})
 		    break
 		end
 		if arg2 == "mailbox" or arg2 == "m" or arg2 == "mm" then
 		    command.send('input /mailbox')  -- 宅配ポストを開ける
-		    coroutine.sleep(4)
+		    runner.wait(4)
 		    if arg2 == "mm" then
 			for i = 1, 8 do
 			    push_keys({"enter", "enter"})
-			    coroutine.sleep(0.5)
+			    runner.wait(0.5)
 			    push_keys({"right"})
-			    coroutine.sleep(0.5)
+			    runner.wait(0.5)
 			    if i == 4 then
 				push_keys({"left", "left", "left", "down"})
-				coroutine.sleep(0.5)
+				runner.wait(0.5)
 			    end
 			end
 		    end
-		    coroutine.sleep(1)
+		    runner.wait(1)
 		    ---
 		    push_keys({"escape"})
 		elseif arg2 == "garden" or arg2 == "g" then  -- 栽培
 		    command.send('input /garden')  -- 宅配ポストを開ける
-		    coroutine.sleep(5)
+		    runner.wait(5)
 		    push_keys({"enter"})  -- モグ金庫
-		    coroutine.sleep(2)
+		    runner.wait(2)
 		    push_keys({"enter"})  -- 植木鉢
-		    coroutine.sleep(2)
+		    runner.wait(2)
 		    push_keys({"enter"})  -- 様子を見る
-		    coroutine.sleep(1)
+		    runner.wait(1)
 		    push_keys({"escape"})
-		    coroutine.sleep(1)
+		    runner.wait(1)
 		    push_keys({"escape"})
 		elseif arg2 == "gob" then  -- ゴブの不思議箱
 		    windower.ffxi.turn(3.14/2)  -- ドアの方を向く
 		    turn_to_front()
 		    io_net.target_by_mob_name("Door:Back to Town")
-		    coroutine.sleep(1)
+		    runner.wait(1)
 		    push_keys({"enter", "enter"})
-		    coroutine.sleep(1)
+		    runner.wait(1)
 		    -- 出るエリアを選択するに合わせる
 		    push_keys({"down", "down", "down", "enter"})
-		    -- coroutine.sleep(1)
+		    -- runner.wait(1)
 		    push_keys({"down", "enter"})  -- 東アドゥリンを選択
-		    coroutine.sleep(8)
+		    runner.wait(8)
 		    command.send("ac move gob")
-		    coroutine.sleep(40)
+		    runner.wait(40)
 		    print("after sleep 50")
 		else
 		    print("internal error: ac patrol <chara number> {mailbox|garden|gob} ")
 		    break
 		end
-		coroutine.sleep(2)
+		runner.wait(2)
 		command.send('input /logout')
-		coroutine.sleep(7)  -- 5 だとたまに間に合わない
+		runner.wait(7)  -- 5 だとたまに間に合わない
 		push_keys({"down"})
 	    end
 	    for i = 1, n do
@@ -811,12 +811,12 @@ local cmd_use = function(arg1)
 	    io_chat.notice("ac moolah # end")
 	elseif arg1 == 'dec' then
 	    io_chat.print("【包】使用開始")
-	    coroutine.sleep(0.5)
+	    runner.wait(0.5)
 	    for i,id in ipairs(item_data.dec_items) do
 		local c = acitem.inventory_count_by_item_id(id)
 		for _ = 1, c do
 		    acitem.use_item_include_bags(id)
-		    coroutine.sleep(3)  -- 2 だと NG
+		    runner.wait(3)  -- 2 だと NG
 		end
 	    end
 	    io_chat.print("【包】使用終わり")
@@ -835,18 +835,18 @@ local cmd_use = function(arg1)
 		    else
 			io_chat.info("アイテムをバックに移動:"..item_name)
 		    end
-		    coroutine.sleep(1)
+		    runner.wait(1)
 		end
 	    end
 	    for _, item_name in pairs(insne_items) do
 		windower.ffxi.run(false)
 		local c = 'input /item '..item_name..' <me>'
 		command.send(c)
-		coroutine.sleep(3)
+		runner.wait(3)
 	    end
 	elseif arg1 == 'scroll' then
 	    io_chat.print("スクロール学習開始")
-	    coroutine.sleep(0.5)
+	    runner.wait(0.5)
 	    for i,id in ipairs(item_data.magic_scrolls) do
 		acitem.use_item_include_bags(id)
 	    end
@@ -894,7 +894,7 @@ local cmd_timer = function(arg1)
 	if th == remain then
 	    io_chat.printf("=== Timer 残り %d/%d ===", remain, period)
 	end
-	coroutine.sleep(1)
+	runner.wait(1)
     end
     io_chat.info(">>> Time End <<<", period)
 end
@@ -908,12 +908,11 @@ local cmd_runner = function(arg1)
 	    runner.wait(3)
 	    io_chat.infof("runner probe: wait(3) -> os.clock %.2f秒 os.time %d秒",
 			  os.clock() - c0, os.time() - t0)
-	    -- レーンの中から Windower の coroutine.sleep を直接呼ぶとどうなるか。
-	    -- 想定外の yield ならレーンが中身を表示して止める
-	    io_chat.info("runner probe: coroutine.sleep(0.5) を直接呼ぶ")
+	    -- 移行済みの関数 (中で runner.wait する) をレーンから呼べるか
+	    io_chat.info("runner probe: keyboard.push_keys({0.5})")
 	    c0 = os.clock()
-	    coroutine.sleep(0.5)
-	    io_chat.infof("runner probe: coroutine.sleep から戻った %.2f秒", os.clock() - c0)
+	    keyboard.push_keys({0.5})
+	    io_chat.infof("runner probe: push_keys から戻った %.2f秒", os.clock() - c0)
 	end, {priority=runner.PRIORITY_TOP})
     elseif arg1 == 'cancel' then
 	io_chat.info("runner cancel:", tostring(runner.cancel(true)))
@@ -1061,20 +1060,20 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
             print("enter #"..i)
             i = i + 1
             push_keys({"enter"})
-            coroutine.sleep(2)
+            runner.wait(2)
 	    io_net.target_by_mob(mob)
 	    local m = windower.ffxi.get_mob_by_target("t")
 	    if m.id ~= mob.id then
 		control.auto = false
 	    end
-	    coroutine.sleep(1)
+	    runner.wait(1)
         end
     elseif subcommand == 'enterloop2' then
         control.auto = true
         while control.auto do
             print("down & enter")
             push_keys({"down", "enter"})
-            coroutine.sleep(3)
+            runner.wait(3)
         end
     elseif subcommand == 'equip' then
 	if arg1 == 'save' then
@@ -1106,16 +1105,16 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    push_keys({"escape", "escape", "escape"})
 	    local door_pos = {x=-1, y=-7}
 	    ac_move.run_to_mob(door_pos)
-	    coroutine.sleep(1)
+	    runner.wait(1)
 	    ac_move.look_forward()
 	    windower.ffxi.run(false)
-	    coroutine.sleep(2)
+	    runner.wait(2)
 	    push_keys({"enter"})
-	    coroutine.sleep(2)
+	    runner.wait(2)
 	    push_keys({"enter"})
-	    coroutine.sleep(1)
+	    runner.wait(1)
 	    push_keys({"up", "enter"})  -- 出るエリアを選択する
-	    coroutine.sleep(0.5)
+	    runner.wait(0.5)
 	    if arg1 == 'west' or arg1 == 'w' then
 		push_keys({"enter"})  -- 西アドゥリン
 	    elseif arg1 == 'east' or arg1 == 'e' then
@@ -1143,7 +1142,7 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	end
     elseif subcommand == 'login' then
 	push_keys({"enter"})
-	coroutine.sleep(1)
+	runner.wait(1)
 	push_keys({"enter"})
     elseif subcommand == 'logout' then
 	io_chat.notice("#### Logout!!!")
@@ -1156,7 +1155,7 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	control.auto = true
 	while control.auto do
 	    M.addon_command_handler(arg2, arg3, arg4)
-	    coroutine.sleep(period)
+	    runner.wait(period)
 	end
     elseif subcommand == 'move' then
 	local route_table = aczone.get_route_table(zone)
@@ -1255,7 +1254,7 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 	control.auto = true
 	while control.auto do
 	    keyboard.longpush_key("s", 3.0)  -- 後ろに下がる
-	    coroutine.sleep(n)
+	    runner.wait(n)
 	end
     elseif subcommand == 'show' then
 	if arg1 == 'auto' then
@@ -1339,7 +1338,7 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 		counter = counter + 1
 		if counter > 10 then counter = 0 end
 	    end
-	    coroutine.sleep(1)
+	    runner.wait(1)
 	    mob = windower.ffxi.get_mob_by_name(mob_name)
 	end
 	if mob ~= nil then
@@ -1428,7 +1427,7 @@ windower.register_event('load', function()
     coroutine.schedule(function()
 	while true do
 	    tick()
-	    coroutine.sleep(control.period)
+	    runner.wait(control.period)
 	end
     end, 0)
 end)

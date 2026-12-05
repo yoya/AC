@@ -4,6 +4,7 @@
 local M = {}
 
 local utils = require 'utils'
+local runner = require 'runner'
 local array_reverse = utils.table.array_reverse
 
 local control = require 'control'
@@ -209,7 +210,7 @@ function move_to_action_faith(f)
 	end
     end
     windower.ffxi.run(false)
-    coroutine.sleep(1)
+    runner.wait(1)
     local party_count = ac_party.count_member()
     io_chat.info("party_count", party_count)
     if party_count == 0 then
@@ -222,12 +223,12 @@ function move_to_action_faith(f)
 	    break
 	end
 	command.send('input /ma '..f..' <me>')
-	coroutine.sleep(7.0)
+	runner.wait(7.0)
     end
     --[[
     for _, f in ipairs(faith_list) do
 	command.send('input /ma '..f..' <me>')
-	coroutine.sleep(7.0)
+	runner.wait(7.0)
 	end
     ]]
 end
@@ -245,7 +246,7 @@ function M.wait_for_mob_by_name(name)
 	if mob == nil or mob.name ~= name then
 	    io_chat.warnf("ac/move.action_touch not found:%s %d/10",
 			  name, count)
-	    coroutine.sleep(0.5)
+	    runner.wait(0.5)
 	else
 	    found = true
 	end
@@ -279,21 +280,21 @@ function M.action_touch(name)
 	return false
     end
     utils.target_lockon(true) -- ロックする
-    coroutine.sleep(0.2)
+    runner.wait(0.2)
     push_keys({"enter"})  -- 無駄打ち
-    coroutine.sleep(0.1)
+    runner.wait(0.1)
     push_keys({"enter"})  -- 本打ち
     --longpush_key("enter", 1.0)
-    coroutine.sleep(0.2)
+    runner.wait(0.2)
     utils.target_lockon(false) -- ロックを外す
-    coroutine.sleep(0.5)
+    runner.wait(0.5)
     if is_menu_gimmick(name) then
 	-- メニューがすぐ出ない事がある。開く前にキーを送ると空振りする
 	for _ = 1, 50 do  -- 最大 5 秒
 	    if windower.ffxi.get_info().menu_open then
 		return true
 	    end
-	    coroutine.sleep(0.1)
+	    runner.wait(0.1)
 	end
 	io_chat.warnf("ac/move.action_touch menu not opened:%s", name)
 	return false
@@ -309,7 +310,7 @@ end
 function move_to_action(p, reverse)
     if (not reverse and p.a == "dismount") or (reverse and p.a=="mount") then
 	command.send('input /dismount')
-	coroutine.sleep(3.0)
+	runner.wait(3.0)
     end
     if p.enemy_filter ~= nil then
 	io_chat.set_next_color(6)
@@ -322,33 +323,33 @@ function move_to_action(p, reverse)
     if p.a == "insne" then
 	print("insne")
 	windower.ffxi.run(false)
-	coroutine.sleep(1)
+	runner.wait(1)
 	command.send('input /ma スニーク <me>; wait 7.5; input /ma インビジ <me>')
-	coroutine.sleep(16)
+	runner.wait(16)
     end
     if p.a == "invisi" then
 	print("invisi")
 	windower.ffxi.run(false)
-	coroutine.sleep(1)
+	runner.wait(1)
 	command.send('input /ma インビジ <me>')
-	coroutine.sleep(7)
+	runner.wait(7)
     end
     if p.a == "invisi_cancel" then
 	print("invisi cancel")
 	windower.ffxi.run(false)
-	coroutine.sleep(1)
+	runner.wait(1)
 	windower.ffxi.cancel_buff(69) -- インビジキャンセル
     end
     if (not reverse and p.a == "mount") or (reverse and p.a=="dismount") then
 	command.send('input /mount ラプトル')
-	coroutine.sleep(2.0)
+	runner.wait(2.0)
     end
     if p.a == "sneak" then
 	print("sneak")
 	windower.ffxi.run(false)
-	coroutine.sleep(1)
+	runner.wait(1)
 	command.send('input /ma スニーク <me>')
-	coroutine.sleep(7)
+	runner.wait(7)
     end
     if p.auto ~= nil then
 	control.auto = p.auto
@@ -388,15 +389,15 @@ function move_to_action(p, reverse)
 	print("target:"..p.target)
 	while M.auto do
 	    io_net.target_by_mob_name(p.target)
-	    coroutine.sleep(0.3)
+	    runner.wait(0.3)
 	    local mob = windower.ffxi.get_mob_by_target("t")
 	    if mob == nil or mob.name ~= p.target then
 		-- print("tab")
 		push_keys({"tab"})
-		coroutine.sleep(0.25)
+		runner.wait(0.25)
 	    elseif mob.distance <= 35.56 then
 		utils.target_lockon(true)
-		coroutine.sleep(1)
+		runner.wait(1)
 		break
 	    end
 	end
@@ -418,7 +419,7 @@ function move_to_action(p, reverse)
     end
     if p.wait ~= nil then
 	print("wait:"..p.wait)
-	coroutine.sleep(p.wait)
+	runner.wait(p.wait)
     end
     return true
 end
@@ -522,7 +523,7 @@ function move_to(route, route_table, next_route, reverse)
 		while M.auto do  -- TODO: auto を見る
 		    local player = windower.ffxi.get_player()
 		    if player.status == pstatus.EVENT then
-			coroutine.sleep(1)  -- イベント中は一休み
+			runner.wait(1)  -- イベント中は一休み
 		    else
 			break  -- 移動の続きに戻る
 		    end
@@ -563,7 +564,7 @@ function move_to(route, route_table, next_route, reverse)
 			windower.ffxi.run(false)
 			local t = (0.5 - similality) / 3
 			-- print("similality:"..similality.." => coroutine.sleep "..t)
-			coroutine.sleep(t)
+			runner.wait(t)
 		    end
 		end
 		prev_pos = {x=curr_pos.x, y=curr_pos.y, z=curr_pos.z}
@@ -580,10 +581,10 @@ function move_to(route, route_table, next_route, reverse)
                     pos = current_pos()
 		    if pos ~= nil and pos.x ~= nil then
 			windower.ffxi.run(dpos.x - pos.x, dpos.y - pos.y)
-			coroutine.sleep(0.1)
+			runner.wait(0.1)
 		    else
 			print("pos == nil or pos.x == nil pos:", pos)
-			coroutine.sleep(1.0)
+			runner.wait(1.0)
 		    end
                 end
 		windower.ffxi.run(false)
@@ -593,54 +594,54 @@ function move_to(route, route_table, next_route, reverse)
             end
             if p.t ~= nil then
                 command.send('input /target '..p.t)
-                coroutine.sleep(0.5)
+                runner.wait(0.5)
             end
 	    if p.a == "f8" then
                 push_keys({"f8"})
-                coroutine.sleep(1.0)
+                runner.wait(1.0)
 	    end
             if p.a == "f8touch" or p.a == "opendoor" then
 		-- push_keys({"escape", "f8", "enter"})
-		-- coroutine.sleep(1.0)
+		-- runner.wait(1.0)
 		push_keys({"escape", "f8"})
 		longpush_key("enter", 1.0)
             end
             if p.a == "esc" then
                 push_keys({"escape"})
-                coroutine.sleep(0.5)
+                runner.wait(0.5)
             end
             if p.a == "tab" then
                 push_keys({"tab"})
-                coroutine.sleep(0.5)
+                runner.wait(0.5)
             end
             if p.a == "touch" then
 		-- push_keys({"enter"})
-		-- coroutine.sleep(1.0)
+		-- runner.wait(1.0)
 		longpush_key("enter", 1.0)
             end
             if p.a == "rmstatus" then
                 push_keys({"escape", "numpad+", "numpad+", "enter"})
-                coroutine.sleep(2.0)
+                runner.wait(2.0)
             end
             if p.a == "enter" then
 		print("ac/move pushkey enter")
 		-- push_keys({"enter"})
-		-- coroutine.sleep(1.0)
+		-- runner.wait(1.0)
 		longpush_key("enter", 1.0)
             end
             if p.a == "wait" then
 		print("ac/move wait 1.0")
-                coroutine.sleep(1.0)
+                runner.wait(1.0)
             end
             if p.a == "up" then
 		print("ac/move pushkey up")
                 push_keys({"up"})
-                coroutine.sleep(1.0)
+                runner.wait(1.0)
             end
             if p.a == "down" then
 		print("ac/move: pushkey down")
                 push_keys({"down"})
-                coroutine.sleep(1.0)
+                runner.wait(1.0)
             end
         end
     end

@@ -2,6 +2,7 @@
 -- 雑多な関数群。整理できてない
 
 local command = require 'command'
+local runner = require 'runner'
 
 local M = {}
 
@@ -64,13 +65,13 @@ end
 
 function M.left_move(t)
     command.send('setkey a down')
-    coroutine.sleep(t)
+    runner.wait(t)
     command.send('setkey a up')
 end
 
 function M.right_move(t)
     command.send('setkey d down')
-    coroutine.sleep(t)
+    runner.wait(t)
     command.send('setkey d up')
 end
 

@@ -3,6 +3,7 @@
 local M = {}
 
 local utils = require 'utils'
+local runner = require 'runner'
 local split_multi = utils.string.split_multi
 
 local command = require 'command'
@@ -32,18 +33,18 @@ function M.tick(player)
             for i, id in pairs(crystal_ids) do
                 if acitem.bags_has_item(id) then
                     acitem.bags_to_inventory(id)
-                    coroutine.sleep(1)
+                    runner.wait(1)
                 end
             end
         end
         for i, id in pairs(crystal_ids) do
             if acitem.inventory_has_item(id) then
                 acitem.trade_by_item_id(mob, id)
-                coroutine.sleep(3)
+                runner.wait(3)
                 io_net.target_by_mob(mob)
             end
         end
-        coroutine.sleep(7)
+        runner.wait(7)
         io_net.target_by_mob(mob)
     elseif mob.name == "Garden Furrow" or mob.name == "Garden Furrow #2"
            or mob.name == "Garden Furrow #3" then
@@ -54,9 +55,9 @@ function M.tick(player)
 	string.find(mob.name, "Arboreal Grove") then
         while control.auto do
             push_keys({"escape", "f8", "enter"})
-            coroutine.sleep(2)
+            runner.wait(2)
             push_keys({"enter"})
-            coroutine.sleep(3)
+            runner.wait(3)
             if acitem.diff_inventory_total_num() == 0 or
                 acitem.check_inventory_freespace() == false then
                 control.auto = false
@@ -64,9 +65,9 @@ function M.tick(player)
         end
     elseif mob.name == "Pond Dredger" then
         control.auto = false
-        coroutine.sleep(2)
+        runner.wait(2)
         push_keys({"escape", "f8", "enter"})
-        coroutine.sleep(3)
+        runner.wait(3)
         push_keys({"enter"})
     end
 end

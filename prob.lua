@@ -2,6 +2,7 @@
 -- 確率的なコマンド実行
 
 local utils = require 'utils'
+local runner = require 'runner'
 local acjob = require 'job'
 local merge_lists = utils.table.merge_lists
 local task = require 'task'
@@ -86,7 +87,7 @@ M.send_command_prob = function(table, period)
         if M.prob_recast_time[c] == nil then
             if pp < rnd and rnd <= pn then
 --                windower.ffxi.run(false)
---                coroutine.sleep(0.5)
+--                runner.wait(0.5)
                 -- command.send(c)
 		local level
 		if p >= 1000 then
@@ -106,7 +107,7 @@ M.send_command_prob = function(table, period)
 		M.prob_recast_time[c][1] = os.time() + r
 		M.prob_recast_time[c][2] = f  -- 戦闘毎にリセットするかフラグ
                 if t > 0 then
-                    coroutine.sleep(t)
+                    runner.wait(t)
                 end
                 return true
             end

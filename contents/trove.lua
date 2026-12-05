@@ -3,6 +3,7 @@
 local M = {}
 
 local control =  require 'control'
+local runner = require 'runner'
 local acitem =  require 'item'
 local keyboard = require 'keyboard'
 local push_keys = keyboard.push_keys
@@ -37,7 +38,7 @@ function M.tick(player)
 	if (last_time + 60) < os.time() then
 	    if M.mob_Furnace ~= nil then
 		target_and_lockon(M.mob_Furnace)
-		coroutine.sleep(1)
+		runner.wait(1)
 	    end
 	    last_time = os.time()
 	end
@@ -63,13 +64,13 @@ function BurningCircleFunction(zone, mob)
 	    end
 	end
     end
-    -- coroutine.sleep(10)  -- 動く
-    coroutine.sleep(9)
-    -- coroutine.sleep(8)  -- あとで試す
-    -- coroutine.sleep(5)  -- 動かない
+    -- runner.wait(10)  -- 動く
+    runner.wait(9)
+    -- runner.wait(8)  -- あとで試す
+    -- runner.wait(5)  -- 動かない
     print("----------")
     push_keys({"down"}) -- ひとつ下を選択。
-    coroutine.sleep(0.5)
+    runner.wait(0.5)
     push_keys({"enter"}) -- BCに入る
 end
 
@@ -79,7 +80,7 @@ function GreysonFunction(zone, mob)
 	if acitem.inventory_has_item(item_id) then
 	    acitem.trade_by_item_id(mob, item_id)
 	    -- 「これは使用済みっと」
-	    coroutine.sleep(5)
+	    runner.wait(5)
 	end
     end
 end

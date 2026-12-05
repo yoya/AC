@@ -89,11 +89,11 @@ help は今ハンドラ内に散っている文字列から自動生成する。
 
 方針は ARCHITECTURE.md §3。段階ごとにコミットし、実機で確認してから次へ進む。
 
-1. **`runner.lua` を作る** — 単体テスト付き。まだどこからも使わない。
-   `ac runner probe` で、レーンの中から Windower の `coroutine.sleep` を呼んだ時に
-   何が起きるか（`coroutine.resume` まで何が yield されてくるか）を実機で確かめる。
-   結果次第で、移行前の関数（中で `coroutine.sleep` するもの）をレーンの中から
-   そのまま呼べるかが決まる
+1. ~~**`runner.lua` を作る**~~ 済み。実機確認の結果、レーンの中から Windower の
+   `coroutine.sleep` を呼ぶと userdata 1 つが `coroutine.resume` まで yield してくる
+   （秒数は渡らない）ので、レーンが代わりに寝ることはできない。そこで
+   `coroutine.sleep` を全部 `runner.wait` に置き換えた（レーンの外ではただの sleep）。
+   `os.clock` は壁時計で進むことも確認した
 2. **tick の経路から sleep を抜く** — 下の表のものをレーンに移す。
    済んだら tick を pcall で包み、`tick_running` / `TICK_STUCK_SEC` を消す
 3. **`task.lua` を `os.clock` にする** — duration を、0x028 の詠唱完了 / 中断で

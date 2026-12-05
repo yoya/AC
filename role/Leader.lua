@@ -4,6 +4,7 @@
 local M = {}
 
 local control = require 'control'
+local runner = require 'runner'
 local command = require 'command'
 local task = require 'task'
 local utils = require 'utils'
@@ -119,7 +120,7 @@ function M.tick_idle(player, me)
         if similarity < -0.8 then
             -- 逆向きに動いたら近くになったと判断して停止
             is_far = false
-            coroutine.sleep(0.2)
+            runner.wait(0.2)
             ac_move.want_stop()
         end
     end

@@ -12,6 +12,7 @@
 local M = {}
 
 local io_chat = require 'io/chat'
+local runner = require 'runner'
 local control = require 'control'
 
 -- 最後に outgoing 0x011 を受けた時刻。nil は「まだ見ていない」であって
@@ -83,7 +84,7 @@ function M.wait_done(since, is_current)
 	if M.done_at ~= nil and M.done_at >= since - GRACE_SEC then
 	    -- done_at は os.time() なので秒未満が落ちている。経過時間を引かず、
 	    -- 気づいた時点から待つ事で 0x011 から必ず READY_SEC 以上空ける
-	    coroutine.sleep(READY_SEC)
+	    runner.wait(READY_SEC)
 	    if is_current ~= nil and not is_current() then
 		return false
 	    end
@@ -94,7 +95,7 @@ function M.wait_done(since, is_current)
 			  WAIT_MAX_SEC)
 	    return false
 	end
-	coroutine.sleep(POLL_SEC)
+	runner.wait(POLL_SEC)
 	if is_current ~= nil and not is_current() then
 	    return false
 	end

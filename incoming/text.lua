@@ -1,5 +1,7 @@
 -- incoming text の処理
 
+local runner = require 'runner'
+
 local M = {}
 
 -- { {keyword, callback}, ... }
@@ -72,7 +74,7 @@ function M.wait(w, timeout)
 	if w.arrived then
 	    break
 	end
-	coroutine.sleep(0.1)
+	runner.wait(0.1)
     end
     M.remove_listener(w.idx)
     return w.arrived

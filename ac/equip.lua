@@ -3,6 +3,7 @@
 local M = {}
 
 local res_name = require 'res_name'
+local runner = require 'runner'
 
 local utils = require 'utils'
 local control = require 'control'
@@ -263,7 +264,7 @@ function M.equip_item_by_priority_tree(item_tree)
 	end
     end
     -- 装備を送った後の 1 秒。job/COR.lua がこの sleep を当てにしている
-    coroutine.sleep(1)
+    runner.wait(1)
     if changed and locked_before then
 	local player_after = windower.ffxi.get_player()
 	if player_after ~= nil and not player_after.target_locked then

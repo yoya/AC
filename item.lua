@@ -1,6 +1,7 @@
 --- アイテム処理
 
 local packets = require('packets')
+local runner = require 'runner'
 local res_name = require('res_name')
 local io_chat = require('io/chat')
 local task = require('task')
@@ -176,7 +177,7 @@ function M.safes_to_inventory_by_set(id_set)
 			-- 移動は 1 件ずつしか処理されない。連射すると大半が
 			-- 落ちる上に、次の check_inventory_freespace も古い
 			-- 空き数を見てしまうので、1 件毎に待つ。
-			coroutine.sleep(0.5)
+			runner.wait(0.5)
 		    end
                 end
             end
@@ -240,7 +241,7 @@ function M.bags_to_inventory_by_set(id_set)
 			windower.ffxi.get_item(bagid, item.slot, item.count)
 			count = count + 1
 			-- 移動は 1 件ずつしか処理されない (safes 側と同じ理由)
-			coroutine.sleep(1)
+			runner.wait(1)
 		    end
                 end
             end
@@ -476,7 +477,7 @@ M.use_item_include_bags = function(item_id, duration)
 	local c = 'input /item '..name..' <me>'
 	task.set_task_simple(c, 0, duration)
         ret = true
-        coroutine.sleep(duration)
+        runner.wait(duration)
     end
     return ret
 end
@@ -490,16 +491,16 @@ function M.use_equip_item(slot, item_id, item_name, delay)
     local ac_equip = require('ac/equip')
     task.all_clear() -- 他タスクが邪魔しないよう全消去
     ac_equip.equip_save(EQUIP_ITEM_BANK_KEY) -- 今の装備を記録
-    coroutine.sleep(1)
+    runner.wait(1)
     ac_equip.equip_item(slot, item_id)  -- 装備する
     windower.ffxi.run(false) -- 足を止める
-    coroutine.sleep(delay + 1)  -- delay ぴったりだと50%程度失敗する
+    runner.wait(delay + 1)  -- delay ぴったりだと50%程度失敗する
     local c = "input /item "..item_name.." <me>"
     -- command, delay, duration
     task.set_task_simple(c, 0, 5)  -- delay が信用できないので一旦 sleep で。
-    coroutine.sleep(2)
+    runner.wait(2)
     ac_equip.equip_restore(EQUIP_ITEM_BANK_KEY)  -- 前の装備に戻す
-    -- coroutine.sleep(2)
+    -- runner.wait(2)
     -- ac_equip.equip_restore(EQUIP_ITEM_BANK_KEY)
 end
 

@@ -3,6 +3,7 @@
 local M = {}
 
 local control = require 'control'
+local runner = require 'runner'
 local utils = require 'utils'
 local acitem = require 'item'
 local io_chat = require 'io/chat'
@@ -35,9 +36,9 @@ M.PHASE_Engineer = 2
 
 function target_and_lockon(mob)
     io_net.target_by_mob_ex(mob)
-    coroutine.sleep(1)
+    runner.wait(1)
     utils.target_lockon(true)
-    coroutine.sleep(1)
+    runner.wait(1)
 end
 
 function forward()
@@ -103,11 +104,11 @@ function M.incoming_text_handler(text)
 	io_chat.info("錬成トレード")
 	acitem.trade_by_item_table(M.mob_Furnace, M.item_table)
 	io_chat.info("トレード終わり。3秒待つ")
-	coroutine.sleep(2)  --  2でもフライングする事がある？
+	runner.wait(2)  --  2でもフライングする事がある？
 	io_chat.info("完成品を提示")
 	push_keys({"enter"})  -- 完成品を提示。改行キー
 	io_chat.info("enter 押した。3秒待つ")
-	coroutine.sleep(2)
+	runner.wait(2)
 	push_keys({"enter"})  -- はい
 	io_chat.info("enter 押した。終わり")
     elseif string.contains(text, "属性力が爆発") then
@@ -135,7 +136,7 @@ function M.action(mob, a)
     end
     if a.trade ~= nil then
 	acitem.trade_by_item_table(mob, a.trade)
-	coroutine.sleep(1)
+	runner.wait(1)
     end
     -- キーボード
     if a.keys ~= nil then
@@ -150,7 +151,7 @@ function M.action(mob, a)
 	target_and_lockon(mob)
     end	
     if a.wait ~= nil then
-	coroutine.sleep(a.wait)
+	runner.wait(a.wait)
     end
 end
 
@@ -161,7 +162,7 @@ function SynergyFurnaceFunction(zone, mob)
     if M.phase == M.PHASE_Engineer then
 	io_chat.warn("Engineer phase now")
 	utils.target_lockon(false)
-	coroutine.sleep(5)
+	runner.wait(5)
 	return
     end
     io_chat.notice("<<<< 錬成 Start >>>>")
@@ -170,13 +171,13 @@ function SynergyFurnaceFunction(zone, mob)
     -- メリックトルク(26012)を持っていない場合は、窯に置きっぱなしのはず
     if not acitem.inventory_has_item(26012) then
 	push_keys({"enter"})  -- アイテムを窯から取り出す
-	coroutine.sleep(1)
+	runner.wait(1)
     end
     for _, actions in ipairs(Furnace_sequence) do
 	for _, a in ipairs(actions) do
 	    if M.FurnaceExplosion then
 		io_chat.notice("爆発したので少し待機")
-		coroutine.sleep(10)
+		runner.wait(10)
 		target_and_lockon(mob)
 		forward()
 		M.FurnaceExplosion = false
@@ -198,7 +199,7 @@ function SynergyFurnaceFunction(zone, mob)
     end
     M.phase = M.PHASE_Engineer
     utils.target_lockon(false)
-    coroutine.sleep(1)
+    runner.wait(1)
     if M.mob_Engineer ~= nil then
 	-- target_and_lockon(M.mob_Engineer)
     end
@@ -211,7 +212,7 @@ function SynergyEngineerFunction(zone, mob)
     if M.phase == M.PHASE_Furnace then
 	io_chat.warn("Furnace phase now")
 	utils.target_lockon(false)
-	coroutine.sleep(5)
+	runner.wait(5)
 	return
     end
     io_chat.notice("<<<< 補給 Start >>>>")
@@ -219,7 +220,7 @@ function SynergyEngineerFunction(zone, mob)
     io_chat.notice(">>>> 補給 End <<<<")
     M.phase = M.PHASE_Furnace
     utils.target_lockon(false)
-    coroutine.sleep(1)
+    runner.wait(1)
     if M.mob_Furnace ~= nil then
 	target_and_lockon(M.mob_Furnace)
     end
@@ -260,7 +261,7 @@ function M.tick(player)
 	if (last_time + 60) < os.time() then
 	    if M.mob_Furnace ~= nil then
 		target_and_lockon(M.mob_Furnace)
-		coroutine.sleep(1)
+		runner.wait(1)
 	    end
 	    last_time = os.time()
 	end
@@ -275,10 +276,10 @@ function setup(mob)
     -- メリックトルク(26012)
     if not acitem.inventory_has_item(26012) then
 	push_keys({"enter"})  -- アイテムを取り出す
-	coroutine.sleep(1)
+	runner.wait(1)
     end
     push_keys({"enter"})  -- 改行で開始
-    coroutine.sleep(1)
+    runner.wait(1)
     --[[
     item_table = {  -- インカンタートルク
 	[26012] = 1, -- メリックトルク
@@ -286,14 +287,14 @@ function setup(mob)
 	[26014] = 1, -- デシーバートルク
     }
     acitem.trade_by_item_table(mob, item_table)
-    coroutine.sleep(1)
+    runner.wait(1)
     io_chat.info("完成品を提示")
     push_keys({"enter"})  -- 完成品を提示。改行キー
     ]]
-    coroutine.sleep(2)  -- 1 だとたまにフライングする
+    runner.wait(2)  -- 1 だとたまにフライングする
     io_chat.info("錬成を開始する")
     push_keys({"enter"})  -- 錬成を開始する。改行キー
-    coroutine.sleep(4)
+    runner.wait(4)
 end
 
 local key_sequence = {
@@ -315,78 +316,78 @@ function start(mob)
     push_keys({"enter"})  -- 前に詰めて改行
     io_chat.info("錬成メニューを開く")
     push_keys({"enter"})  -- 錬成メニューを開く (時間かかる)
-    coroutine.sleep(4)
+    runner.wait(4)
 end
 
 function add(mob, downCount)
     -- クリスタル燃料投入
     push_keys({"left"})  -- 初期位置
     push_keys({"enter"})  -- 燃料を投入する
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"left", "left", "left"}) -- 一番上に
     for i = 1, downCount do
 	push_keys({"down"}) -- 属性を選択
     end
     push_keys({"enter"})  -- 選択
-    coroutine.sleep(2)
+    runner.wait(2)
 end
 
 function operate(mob) -- 操作する
     io_chat.info("操作する＞圧力ハンドル")
     push_keys({"left"})  -- 初期位置
     push_keys({"down", "enter"})  -- 操作する
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"left", "left"}) -- 初期位置
     push_keys({"down", "enter"}) -- 圧力ハンドル調整
-    coroutine.sleep(3)
+    runner.wait(3)
     if M.explosion == true then	return end
     io_chat.info("操作する＞安全レバー")
     push_keys({"enter"})  -- 操作する
-    coroutine.sleep(1)
+    runner.wait(1)
     io_chat.info("安全レバー")
     push_keys({"down", "enter"}) -- 安全レバー
-    coroutine.sleep(3)
+    runner.wait(3)
     if M.explosion == true then	return end
     io_chat.info("操作する＞結界メンテナンス")
     push_keys({"enter"})  -- 操作する
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"down", "enter"}) -- 結界メンテナンス
-    coroutine.sleep(2)
+    runner.wait(2)
     if M.explosion == true then	return end
     push_keys({"enter"})  -- 操作する
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"enter"}) -- もう一度、結界メンテナンス
-    coroutine.sleep(2)
+    runner.wait(2)
 end
 
 function finish(mob)
     io_chat.info("終了")
     push_keys({"left", "left"}) -- 初期位置
     push_keys({"down", "down", "down", "enter"})  --  錬成を終了(完成)
-    coroutine.sleep(5)
+    runner.wait(5)
     io_net.target_by_mob(mob)
-    coroutine.sleep(1)
+    runner.wait(1)
     utils.target_lockon(true)
-    coroutine.sleep(1)
+    runner.wait(1)
     -- push_keys({"w", "w", "w", "enter"})  -- 前に詰めて改行
-    coroutine.sleep(2)
+    runner.wait(2)
     io_chat.info("取り出す")
     push_keys({"enter"})  -- 取り出す
-    coroutine.sleep(2)
+    runner.wait(2)
 end
 
 function common(mob, downCount)
     add(mob, downCount)
     if M.synergy_finish then return end
     if M.explosion == true then
-	coroutine.sleep(10)
+	runner.wait(10)
 	start(mob)
 	M.explosion = false
     end
     operate(mob)
     if M.synergy_finish then return false end
     if M.explosion == true then
-	coroutine.sleep(10)
+	runner.wait(10)
 	start(mob)
 	M.explosion = false
     end
@@ -428,16 +429,16 @@ function SynergyFurnaceFunction_old(zone, mob)
     if not wind(mob) then return end    -- 風クリ投入
     if not thunder(mob) then return end -- 雷クリ投入
     --if not dark(mob) then return end    -- 闇クリ投入
-    --coroutine.sleep(2)
+    --runner.wait(2)
     -- 終了
     finish(mob)
     utils.target_lockon(false)
-    coroutine.sleep(1)
+    runner.wait(1)
     if M.mob_Engineer ~= nil then
 	push_keys({"s", "s", "s"})  -- 後ろに下がる
 	push_keys({"tab"})
 	target_and_lockon(M.mob_Engineer)
-	coroutine.sleep(1)
+	runner.wait(1)
     else
 	control.auto = false
     end
@@ -458,23 +459,23 @@ function SynergyEngineerFunction_old(zone, mob)
     utils.target_lockon(true)
     forward()
     push_keys({"enter"})  -- 前に詰めて改行
-    coroutine.sleep(2)
+    runner.wait(2)
     push_keys({"right"}) -- 右を押して燃料満タンに合わせる
-    coroutine.sleep(0.5)
+    runner.wait(0.5)
     push_keys({"enter"}) -- 燃料満タンを選択
-    coroutine.sleep(2)
+    runner.wait(2)
     push_keys({"up"})  -- 上の「はい」を選択
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"enter"})  -- 上の「はい」を実行
-    coroutine.sleep(3)
+    runner.wait(3)
     utils.target_lockon(false)
-    coroutine.sleep(1)
+    runner.wait(1)
     if M.engineer_retry then return end
     if M.mob_Furnace ~= nil then
 	push_keys({"s", "s", "s"})  -- 後ろに下がる
 --	push_keys({"tab"})
 	target_and_lockon(M.mob_Furnace)
-	coroutine.sleep(1)
+	runner.wait(1)
     else
 	control.auto = false
     end

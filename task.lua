@@ -308,7 +308,7 @@ M.tick = function()
     local c = task.command
     -- auto run の時。/ma の command は実行せず set_task し直す
     -- windower.ffxi.run(false)
-    -- coroutine.sleep(0.25)
+    -- runner.wait(0.25)
     -- io_chat.print("TASK command:"..task.command, task.duration)
     local o = string.find(c, '//')  -- 頭が // のコマンドは特別扱い
     if o == nil or o > 1 then

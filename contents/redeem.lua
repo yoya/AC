@@ -4,6 +4,7 @@
 local M = {}
 
 local utils = require 'utils'
+local runner = require 'runner'
 local command = require 'command'
 local keyboard = require 'keyboard'
 local push_keys = keyboard.push_keys
@@ -26,17 +27,17 @@ end
 
 function M.login()
     print("モグハウスなら西アドゥリンへ移動")
-    coroutine.sleep(16)
+    runner.wait(16)
     command.send('ac house west')
 end
 
 function M.logout()
     print("交換作業:次のキャラへ")
-    coroutine.sleep(7)
+    runner.wait(7)
     push_keys({"down"})
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"enter"})
-    coroutine.sleep(1)
+    runner.wait(1)
     push_keys({"enter"})
 end
 
@@ -107,18 +108,18 @@ function M.incoming_text_handler(text)
 	push_keys({2, "right", "right", "right", "enter"}) -- 次へ進む
 	push_keys({2, "right", "down", "down", "enter"}) -- プライズパウダー
 	io_chat.info("ユニティポイント交換額", exchange_point)
-	coroutine.sleep(3)
+	runner.wait(3)
 	for c in tostring(exchange_point):gmatch(".") do
 	    -- io_chat.print(c)
 	    -- push_keys({c}) -- これで数字入力できない。
 	    M.dialog_keyinput(c)
-	    coroutine.sleep(0.5)
+	    runner.wait(0.5)
 	end
-	coroutine.sleep(1)
+	runner.wait(1)
 	push_keys({"enter"})  -- ダミー (これないと動かない)
-	coroutine.sleep(1)  -- <= まだ縮められるかも？
+	runner.wait(1)  -- <= まだ縮められるかも？
 	push_keys({"enter"})
-	coroutine.sleep(1)  -- <= まだ縮められるかも？
+	runner.wait(1)  -- <= まだ縮められるかも？
 	push_keys({"enter", "up", "enter"})
     end
 end

@@ -3,6 +3,7 @@
 local M = {}
 
 local control = require 'control'
+local runner = require 'runner'
 local command = require 'command'
 local utils = require 'utils'
 local task = require 'task'
@@ -178,7 +179,7 @@ local follow_leader = function(me_pos, leader, engaged)
         ac_move.want_run(dx, dy)
         last_run_vec = {x = dx, y = dy}
         -- 残り距離のぶんだけ走る。まるごと走ると stop_dist を踏み越える
-        coroutine.sleep(math.min(FOLLOW_STEP_SEC, (dist - stop_dist) / RUN_SPEED))
+        runner.wait(math.min(FOLLOW_STEP_SEC, (dist - stop_dist) / RUN_SPEED))
     end
     if not arrived then
         -- 最後のステップの後は距離を測っていない。古い距離で走り続けると
@@ -383,7 +384,7 @@ local target_bt = function(leader, me_pos)
         return nil
     end
     command.send('input /target <bt>')
-    coroutine.sleep(0.3)  -- <t> に反映されるまで待つ
+    runner.wait(0.3)  -- <t> に反映されるまで待つ
     local mob = windower.ffxi.get_mob_by_target("t")
     if mob == nil or not acmob.is_mob_attackable(mob) then
         return nil

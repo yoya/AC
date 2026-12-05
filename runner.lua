@@ -57,8 +57,8 @@ local function drive(job)
 	end
 	if a ~= WAIT then
 	    -- runner.wait 以外の yield。Windower の coroutine.sleep を直接呼ぶと
-	    -- ここに来るはずだが、何が渡ってくるかは未確認 (ac runner probe で見る)。
-	    -- 推測で寝ると時間が狂うので、止めて知らせる
+	    -- ここに来る。渡ってくるのは秒数ではなく userdata 1 つ (実機確認済み)
+	    -- なので、こちらで代わりに寝ることができない。止めて知らせる
 	    platform.log("runner: %s が想定外の yield をした: %s(%s), %s(%s)",
 			 job.name, type(a), tostring(a), type(b), tostring(b))
 	    break

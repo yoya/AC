@@ -17,7 +17,9 @@ stds.windower = {
 	-- Windower の libs が標準ライブラリに生やす拡張メソッド
 	math      = { fields = { "round" } },
 	string    = { fields = { "contains", "split" } },
-	coroutine = { fields = { "sleep", "schedule" } },  -- Windower の拡張
+	-- Windower の拡張。sleep は runner.lua だけに許す (下の files["runner.lua"])。
+	-- 他では runner.wait を使う。ARCHITECTURE.md §3
+	coroutine = { fields = { "schedule" } },
 	-- lists/sets/tables/classes を require した時に生えるもの
 	"T", "L", "S", "class",
     },
@@ -107,6 +109,10 @@ files["script/"] = {
 		"show_item_and_bag", "show_lacking_item",
 		"table_union", "table_count", "table_diff",
 		"get_ordered_key_array" },
+}
+
+files["runner.lua"] = {
+    read_globals = { coroutine = { fields = { "sleep", "schedule" } } },
 }
 
 files["tests/"] = {

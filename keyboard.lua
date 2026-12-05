@@ -2,6 +2,8 @@
 --- Keyboard
 --- キーボード操作の関数
 
+local runner = require 'runner'
+
 local M = {}
 
 function M.push_keys(keys)
@@ -18,7 +20,7 @@ function M.push_keys(keys)
     -- local io_chat = require 'io/chat'
     -- io_chat.print(command, wait)
     windower.send_command(command)
-    coroutine.sleep(wait)
+    runner.wait(wait)
 end
 
 function M.longpush_key(key, wait)
@@ -26,7 +28,7 @@ function M.longpush_key(key, wait)
     assert(type(wait) == "number")
     local command = "setkey "..key.." down; wait "..wait.."; setkey "..key.." up"
     windower.send_command(command)
-    coroutine.sleep(wait)
+    runner.wait(wait)
 end
 
 return M

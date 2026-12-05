@@ -1,6 +1,7 @@
 -- Healer 役。白魔、学者、赤魔
 
 local command = require 'command'
+local runner = require 'runner'
 local io_chat = require 'io/chat'
 local pstatus = require 'player_status'
 local ac_move = require 'ac/move'
@@ -91,7 +92,7 @@ M.cure_if_party_h_pis_low = function(player, hp_need_cure)
 		    end
 		end
                 command.send(c)
-                coroutine.sleep(2)
+                runner.wait(2)
             end
         end
     end

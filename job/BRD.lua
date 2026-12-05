@@ -3,6 +3,7 @@
 local M = {}
 
 local command = require 'command'
+local runner = require 'runner'
 local contents = require 'contents'
 local io_chat = require 'io/chat'
 local task = require 'task'
@@ -717,7 +718,7 @@ local function ballad_sent(arg)
     end
     if not utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then
 	command.send("input /ja ピアニッシモ <me>")
-	coroutine.sleep(2)
+	runner.wait(2)
 	player = windower.ffxi.get_player()
 	if player == nil or
 	    not utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then

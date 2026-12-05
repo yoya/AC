@@ -1,6 +1,7 @@
 local M = {}
 
 local utils = require 'utils'
+local runner = require 'runner'
 local control = require 'control'
 local io_net = require 'io/net'
 local keyboard = require 'keyboard'
@@ -22,12 +23,12 @@ function M.tick(player)
     if t ~= nil and t.name == jct_name and t.valid_target then
 	utils.target_lockon(true)
 	windower.ffxi.run(true)
-	coroutine.sleep(1)
+	runner.wait(1)
 	windower.ffxi.run(false)
 	push_keys({"enter"})
-	coroutine.sleep(1)
+	runner.wait(1)
 	push_keys({"up", "enter"})
-	coroutine.sleep(3)
+	runner.wait(3)
     end
 end
 

@@ -3,6 +3,7 @@
 local M = { id = 245 }
 
 local command = require 'command'
+local runner = require 'runner'
 
 M.routes = {
     -- HP2 (M)
@@ -108,7 +109,7 @@ function M.incoming_text_listener(text)
 		command.send("ac move trove")
 		break
 	    end
-	    coroutine.sleep(1)
+	    runner.wait(1)
 	end
     end
 end

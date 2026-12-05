@@ -3,6 +3,7 @@
 local M = {}
 
 local command = require 'command'
+local runner = require 'runner'
 local utils = require 'utils'
 local control = require 'control'
 local keyboard = require 'keyboard'
@@ -187,7 +188,7 @@ function M.incoming_text_handler(text)
 	    -- ロックオンで敵に向き直り、向きを保って下がる。
 	    -- 下がり過ぎると melee が詰め直して往復する
 	    utils.target_lockon(true)
-	    coroutine.sleep(0.2)
+	    runner.wait(0.2)
 	    keyboard.longpush_key("s", 0.5)
 	end
     elseif string.contains(text, "の詠唱は中断された") then

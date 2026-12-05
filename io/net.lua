@@ -5,6 +5,7 @@ local M = {}
 require('pack')  -- 文字列の :pack
 
 local control = require 'control'
+local runner = require 'runner'
 local keyboard = require 'keyboard'
 local utils = require 'utils'
 local io_chat = require 'io/chat'
@@ -85,7 +86,7 @@ M.target_by_mob_ex = function(mob, running)
 			  mob and mob.name or "(nil)")
 	    return false
 	end
-	coroutine.sleep(0.4)
+	runner.wait(0.4)
 	local m = windower.ffxi.get_mob_by_target("t")
 	if m ~= nil then
 	    -- print("m.index ~= mob.index", m.index, mob.index)
@@ -93,10 +94,10 @@ M.target_by_mob_ex = function(mob, running)
 	if m == nil or m.index ~= mob.index then
 	    -- print("tab")
 	    utils.target_lockon(false)
-	    coroutine.sleep(0.1)
+	    runner.wait(0.1)
 	    keyboard.push_keys({"tab"})
 	    M.target_by_mob(mob)
-	    coroutine.sleep(0.1)
+	    runner.wait(0.1)
 	else
 	    -- print("mob match")
 	    return true

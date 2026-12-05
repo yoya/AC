@@ -1,4 +1,5 @@
 local aczone = require 'zone'
+local runner = require 'runner'
 local ac_pos = require 'ac/pos'
 local ac_move = require 'ac/move'
 local ac_stat = require 'ac/stat'
@@ -303,7 +304,7 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
 	move_check_sec = WARP_MOVE_CHECK_SEC
     end
     -- 完了直後は座標も status も落ち着いていないので、少し待ってから見る
-    coroutine.sleep(settle_sec)
+    runner.wait(settle_sec)
     if not is_current() then return end
     local player = windower.ffxi.get_player()
     if player == nil or player.status == pstatus.DEAD then
@@ -322,7 +323,7 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
 	return
     end
     -- さらに待って、その間に動いていない事を確かめる
-    coroutine.sleep(move_check_sec)
+    runner.wait(move_check_sec)
     if not is_current() then return end
     if not ac_pos.is_near(pos, 0.5) then
 	print("zone/change: 動いているので自動移動しない")
@@ -344,12 +345,12 @@ function M.automatic_trust_handler(zone, prev_zone, automatic_trust)
     if zone_object == nil then
 	return
     end
-    coroutine.sleep(3)
+    runner.wait(3)
     for i, f in pairs(automatic_trust) do
 	io_chat.print("automatic_trust:".. f)
 	local c = string.format('input /ma %s <me>', f)
 	command.send(c)
-	coroutine.sleep(7)
+	runner.wait(7)
     end
 end
 

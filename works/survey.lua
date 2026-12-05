@@ -3,6 +3,7 @@
 local M = {}
 
 local keyboard = require 'keyboard'
+local runner = require 'runner'
 -- local io_chat = require 'io/chat'
 local incoming_text = require 'incoming/text'
 
@@ -14,9 +15,9 @@ function M.ergon_locus_function()
     while(M.auto)
     do
 	keyboard.push_keys({"f8", "numpad*", "numpad2", "enter"})
-	coroutine.sleep(3)
+	runner.wait(3)
 	keyboard.push_keys({"up", "enter"})
-	coroutine.sleep(3)
+	runner.wait(3)
     end
     M.auto = false
     keyboard.push_keys({"escape"})

@@ -4,6 +4,7 @@
 local M = {}
 
 local control = require 'control'
+local runner = require 'runner'
 local io_chat = require "io/chat"
 local utils = require 'utils'
 local split = utils.split
@@ -54,7 +55,7 @@ function M.send_party(method, arg1, arg2, arg3, arg4, arg5)
 		if not mob.is_npc then
 		    -- io_chat.print("send_party:", mob.name)
 		    M.send(mob.name, method, arg1, arg2, arg3, arg4, arg5)
-		    coroutine.sleep(0.2)
+		    runner.wait(0.2)
 		end
             end
         end
@@ -200,7 +201,7 @@ function M.warp_with_ring(arg)
 	item_id = 26178
     end
     io_chat.info(item_name.."10-12秒前")
-    coroutine.sleep(math.random(1,10)/5)
+    runner.wait(math.random(1,10)/5)
     local slot_right_ring = 14
     acitem.use_equip_item(slot_right_ring, item_id, item_name, 10)
 end

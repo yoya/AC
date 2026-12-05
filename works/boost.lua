@@ -3,6 +3,7 @@
 local M = {}
 
 local utils = require 'utils'
+local runner = require 'runner'
 local midangle = utils.angle.midangle
 
 local acmob = require 'mob'
@@ -90,12 +91,12 @@ local station_worker_function = function(zone, mob)
     M.turn_to_direction(mob, theta)
     -- 応援方法を選択する
     push_keys({"enter"})
-    coroutine.sleep(2.5)
+    runner.wait(2.5)
     if info[3] > 0 then
         for i = 1, info[3] do
 	    -- print("select down: "..i.."/"..info[3])
             push_keys({"down"})
-            coroutine.sleep(0.2)
+            runner.wait(0.2)
         end
     end
     push_keys({"enter"})
