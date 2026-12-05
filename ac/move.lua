@@ -159,13 +159,17 @@ M.look_forward = look_forward
 -- move_to
 --
 
+-- 自動移動の最中か。レーン (runner) の "move" ジョブが立て、on_end が下ろす。
+-- tick や zone/change はこれを見て、移動中の処理を飛ばす
 M.auto = false
--- 移動の世代。誰の M.stop() かを見分ける為に _auto_move_to が進める
-M.auto_seq = 0
+local MOVE_JOB = "move"
 
+-- 自動移動を止める。レーンで動いている移動も中断する (次の wait から戻らない)
 function stop()
----    print("M.auto = false")
     M.auto = false
+    if runner.current() == MOVE_JOB then
+	runner.cancel(true)
+    end
 end
 M.stop = stop
 
@@ -678,26 +682,43 @@ function auto_move_to(zone_id, destTable, route_table)
 	    io_chat.print("X "..table.concat(NGlist, '  '))
         end
     else
-	for i, dest in ipairs(destTable) do
-	    local label = dest
-	    local reverse
-	    if dest:sub(1,1) == '-' then
-		dest = dest:sub(2)
-		reverse = true
-	    else
-		reverse = false
+	if M.auto then
+	    print("auto_move_to: 移動中なので起動しない", destTable[1])
+	    return
+	end
+	local started = runner.start(MOVE_JOB, function()
+	    M.auto = true
+	    for i, dest in ipairs(destTable) do
+		local label = dest
+		local reverse
+		if dest:sub(1,1) == '-' then
+		    dest = dest:sub(2)
+		    reverse = true
+		else
+		    reverse = false
+		end
+		local route = route_table and route_table[dest]
+		if route ~= nil and route[1] ~= nil and route[1].desc then
+		    label = label.." - "..route[1].desc
+		end
+		io_chat.set_next_color(6) -- 緑
+		io_chat.print("["..i.."] dest: "..label)
+		local next_dest = destTable[i+1]
+		_auto_move_to(zone_id, dest, route_table, reverse, next_dest)
 	    end
-	    local route = route_table and route_table[dest]
-	    if route ~= nil and route[1] ~= nil and route[1].desc then
-		label = label.." - "..route[1].desc
-	    end
-	    io_chat.set_next_color(6) -- 緑
-	    io_chat.print("["..i.."] dest: "..label)
-	    local next_dest = destTable[i+1]
-	    _auto_move_to(zone_id, dest, route_table, reverse, next_dest)
+	end, {
+	    -- 中断されると move_to の後ろの run(false) は実行されないので、
+	    -- 走りっぱなしにならないようここで止める
+	    on_end = function()
+		M.auto = false
+		windower.ffxi.run(false)
+	    end,
+	})
+	if not started then
+	    print("auto_move_to: 他の処理が実行中なので起動しない",
+		  tostring(runner.current()), destTable[1])
 	end
     end
-    -- M.stop()
 end
 M.auto_move_to = auto_move_to
 
@@ -712,19 +733,9 @@ function _auto_move_to(zone_id, dest, route_table, reverse, next_dest)
     if reverse == true then
 	route = array_reverse(route)
     end
-    if M.auto == true then
-	print("_auto_move_to: singleton guard", dest)
-	return
-    end
-    M.auto = true
-    -- 中断 (M.auto = false) された後に次の移動が始まっていると、こちらの
-    -- M.stop() がその移動を巻き添えで止めてしまうので、自分の番か確かめる
-    M.auto_seq = M.auto_seq + 1
-    local seq = M.auto_seq
+    -- レーンの中で動く (auto_move_to)。中断はレーンがやるので、ここで
+    -- 二重起動や世代を見る必要はない
     move_to(route, route_table, next_route, reverse)
-    if seq == M.auto_seq then
-	M.stop() -- M.auto = false
-    end
 end
 
 

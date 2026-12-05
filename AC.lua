@@ -568,6 +568,7 @@ local stop = function()
     io_chat.notice('>>>>>>> AC STOP <<<<<<<')
     control.auto = false
     ac_move.stop()
+    runner.cancel(true)  -- 移動以外でレーンに残っているものも止める
     works.stop()
     task.all_clear()
     runner.wait(1)
@@ -1592,7 +1593,7 @@ windower.register_event('zone change', function(zone, prev_zone)
     if iam_leader() then
 	control.auto = false
     end
-    ac_move.auto = false
+    ac_move.stop()  -- レーンで動いている移動も止める
     use_silt = false
     use_beads = false
     use_faith = false
