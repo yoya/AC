@@ -161,4 +161,44 @@ do
     assert(not self_after and not runner.busy())
 end
 
+-- 9. on_end は終わり方によらず 1 回だけ呼ばれる
+do
+    local ended = {}
+    local function opts(name, priority)
+	return { priority = priority,
+		 on_end = function() ended[name] = (ended[name] or 0) + 1 end }
+    end
+    -- 完了
+    assert(runner.start("done", function() runner.wait(0.1) end, opts("done")))
+    run_until(now + 1)
+    -- エラー
+    logs = {}
+    assert(runner.start("err", function() runner.wait(0.1); error("x") end, opts("err")))
+    run_until(now + 1)
+    -- cancel。止めた時点で呼ばれ、その後も増えない
+    assert(runner.start("cancel", function() runner.wait(1) end, opts("cancel")))
+    run_until(now + 0.5)
+    assert(runner.cancel())
+    assert(ended["cancel"] == 1)
+    run_until(now + 2)
+    -- 横取り
+    assert(runner.start("low", function() runner.wait(1) end,
+			opts("low", runner.PRIORITY_LOW)))
+    run_until(now + 0.5)
+    assert(runner.start("top", function() runner.wait(0.1) end,
+			opts("top", runner.PRIORITY_TOP)))
+    assert(ended["low"] == 1)
+    run_until(now + 2)
+    for _, name in ipairs({"done", "err", "cancel", "low", "top"}) do
+	assert(ended[name] == 1, name..": "..tostring(ended[name]))
+    end
+    -- on_end のエラーは知らせるだけで、レーンは空く
+    logs = {}
+    assert(runner.start("bad_end", function() end,
+			{ on_end = function() error("bad") end }))
+    run_until(now + 1)
+    assert(not runner.busy())
+    assert(#logs == 1 and logs[1]:find("後始末", 1, true), logs[1])
+end
+
 print("runner_test: ok")

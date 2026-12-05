@@ -50,6 +50,25 @@ local current = nil  -- { id, name, priority, interruptible, co, started }
 -- レーンで動かした coroutine。中断済みのものも含む
 local lane_cos = setmetatable({}, {__mode = "k"})
 
+-- job の後始末。終わり方 (完了・エラー・中断・横取り) によらず 1 回だけ。
+-- 中断された job は二度と再開しないので、fn の末尾に書いた後始末
+-- (run(false) など) は実行されない。そういうものは opts.on_end に書く
+local function finish(job)
+    if current == job then
+	current = nil
+    end
+    if job.ended then
+	return
+    end
+    job.ended = true
+    if job.on_end ~= nil then
+	local ok, err = pcall(job.on_end)
+	if not ok then
+	    platform.log("runner: %s の後始末がエラー: %s", job.name, tostring(err))
+	end
+    end
+end
+
 -- job が中断されていなければ再開し続ける。外側の coroutine で動く
 local function drive(job)
     while current == job do
@@ -71,12 +90,11 @@ local function drive(job)
 	end
 	platform.sleep(b)
     end
-    if current == job then
-	current = nil
-    end
+    finish(job)
 end
 
--- 起動できたら true。走っているものより強くなければ false (積まない)
+-- 起動できたら true。走っているものより強くなければ false (積まない)。
+-- opts.priority, opts.interruptible, opts.on_end (後始末。finish 参照)
 function M.start(name, fn, opts)
     opts = opts or {}
     local priority = opts.priority or M.PRIORITY_MIDDLE
@@ -84,7 +102,8 @@ function M.start(name, fn, opts)
 	if not current.interruptible or priority >= current.priority then
 	    return false
 	end
-	-- current を差し替えれば、前の job は次に起きた時に再開されない
+	-- current から外せば、前の job は次に起きた時に再開されない
+	finish(current)
     end
     seq = seq + 1
     local job = {
@@ -94,6 +113,8 @@ function M.start(name, fn, opts)
 	interruptible = opts.interruptible ~= false,
 	co = coroutine.create(fn),
 	started = platform.clock(),
+	on_end = opts.on_end,
+	ended = false,
     }
     lane_cos[job.co] = true
     current = job
@@ -110,7 +131,7 @@ function M.cancel(force)
     if not current.interruptible and not force then
 	return false
     end
-    current = nil
+    finish(current)
     return true
 end
 
