@@ -50,6 +50,12 @@ M.cure_if_party_h_pis_low = function(player, hp_need_cure)
     if last_cure_at ~= nil and os.clock() - last_cure_at < CURE_INTERVAL_SEC then
 	return
     end
+    -- 詠唱中と、詠唱の完了から 3.5 秒の間は送らない (task.busy)。
+    -- 送ると「魔法を唱えることができない」になる。ac task stat で、
+    -- Healer の多い Upaupa に完了の 2 秒前後後の失敗が多数あった
+    if task.busy() then
+	return
+    end
     local main_job = player.main_job
     local sub_job = player.sub_job
     local player_mp = player.vitals.mp
