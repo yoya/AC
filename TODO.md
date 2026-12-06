@@ -112,9 +112,12 @@ help は今ハンドラ内に散っている文字列から自動生成する。
    待つサブコマンド (`AC.lua` の `LANE_COMMANDS`)。中断不可のジョブの間、tick は
    体を動かさない (`runner.exclusive`)。一度きりの要求は `runner.start_wait` で
    レーンが空くのを待つ。
-   残り: event のハンドラの中の sleep (contents の incoming_text_handler、
-   `zone/change.automatic_trust_handler`、`io/ipc.warp_with_ring`、
-   `battle.incoming_text_handler`)。それと tick の pcall 化
+   event のハンドラも、入力を送るもの (自動フェイス召喚、ipc の指輪ワープ、
+   後ろに下がる反応、redeem のユニティ交換) は載せた。tick は
+   `runner.run_protected` で守るようにした (pcall の代わり)。
+   残り: `contents/synergy` のテキストハンドラ (実機で試せていない)。
+   tick に残る 0.3 秒以下の待ち (`ac/target.want`、`role/Follower` の
+   `<bt>` 待ちと追従ステップ、`role/Leader` の停止前)
 5. **残りの固定 sleep を観測ベースにする** — synergy / garden / patrol など。
    1 つずつ計装してから置き換える
 
