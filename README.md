@@ -7,6 +7,14 @@ Windower addon 。
 
 構成の決めごとは [ARCHITECTURE.md](ARCHITECTURE.md)。
 
+# 制限事項
+
+- `ac garden return`（`west` / `east` も同じ）は、ときどき「モーグリの応答が
+  ありません」で失敗する。まれに会話（イベント）が開いたまま固まり、
+  以後一切操作できなくなる。その時はクライアントを終了するしかない。
+  失敗した時は会話を閉じて戻るようにしたが、固まる場合は直っていない。
+  原因の調べは [TODO.md](TODO.md) の「実バグ・既知の穴」
+
 # settings
 
 ## Windower
