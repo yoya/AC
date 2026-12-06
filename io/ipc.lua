@@ -201,9 +201,13 @@ function M.warp_with_ring(arg)
 	item_id = 26178
     end
     io_chat.info(item_name.."10-12秒前")
-    runner.wait(math.random(1,10)/5)
-    local slot_right_ring = 14
-    acitem.use_equip_item(slot_right_ring, item_id, item_name, 10)
+    -- ac warp と同じく、レーンの中断可ジョブ (優先度 HIGH) にする。
+    -- 待っている間も戦闘は止めない
+    runner.start_wait("warp ring", function()
+	runner.wait(math.random(1,10)/5)
+	local slot_right_ring = 14
+	acitem.use_equip_item(slot_right_ring, item_id, item_name, 10)
+    end, {priority = runner.PRIORITY_HIGH})
 end
     
 function M.receive_all(arg1, arg2, arg3, arg4, arg5)
