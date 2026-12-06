@@ -187,9 +187,14 @@ function M.incoming_text_handler(text)
 	    end
 	    -- ロックオンで敵に向き直り、向きを保って下がる。
 	    -- 下がり過ぎると melee が詰め直して往復する
-	    utils.target_lockon(true)
-	    runner.wait(0.2)
-	    keyboard.longpush_key("s", 0.5)
+	    -- テキストのハンドラから直接キーを送ると、tick やレーンの処理と
+	    -- ぶつかる。レーンの中断可ジョブにする。埋まっていれば下がらない
+	    -- (すぐに古くなる反応なので待たない)
+	    runner.start("back off", function()
+		utils.target_lockon(true)
+		runner.wait(0.2)
+		keyboard.longpush_key("s", 0.5)
+	    end, {priority = runner.PRIORITY_HIGH})
 	end
     elseif string.contains(text, "の詠唱は中断された") then
 	if control.debug then
