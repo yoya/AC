@@ -9,6 +9,7 @@ local ac_data = require 'ac/data'
 local ac_equip = require 'ac/equip'
 local command = require 'command'
 local task = require 'task'
+local runner = require 'runner'
 local role_Melee = require 'role/Melee'
 local incoming_text = require 'incoming/text'
 local contents = require 'contents'
@@ -72,14 +73,22 @@ local function equip_attack()
 end
 
 -- ロールを実行する。task から //cor roll <ロール名> で呼ばれる。
--- equip_item_by_priority_tree は装備を送った後に1秒 sleep するので、
--- 「1秒前に着替える」はそのまま満たされる
+-- 着替えてから 1 秒後に撃つ。tick を止めないよう、レーンのジョブの中で待つ
+-- (以前は equip_item_by_priority_tree の 1 秒 sleep に頼っていた)。
+-- task の duration (4 秒) の間に終わる
 function M.exec_roll(roll_name)
     if control.debug then
 	io_chat.infof("roll: ロール装備に着替えて %s", roll_name)
     end
-    ac_equip.equip_item_by_priority_tree(M.roll_equip)
-    command.send("input /ja "..roll_name.." <me>")
+    local started = runner.start("cor roll", function()
+	ac_equip.equip_item_by_priority_tree(M.roll_equip)
+	runner.wait(1)
+	command.send("input /ja "..roll_name.." <me>")
+    end, {priority = runner.PRIORITY_HIGH})
+    if not started then
+	io_chat.infof("roll: %s が実行中なので %s を撃たない",
+		      tostring(runner.current()), roll_name)
+    end
 end
 task.add_command_handler(ROLL_COMMAND_PREFIX, M.exec_roll)
 

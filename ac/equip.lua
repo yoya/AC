@@ -3,7 +3,6 @@
 local M = {}
 
 local res_name = require 'res_name'
-local runner = require 'runner'
 
 local utils = require 'utils'
 local control = require 'control'
@@ -216,6 +215,11 @@ function M.search_equip_item(item_id, skip_equipped)
     end
 end
 
+-- 着替えでタゲのロックが外れていないか確かめる時刻 (os.clock)。nil なら確かめない
+local relock_check_at = nil
+-- 装備を送ってからロックの状態を見るまでの待ち
+local RELOCK_CHECK_SEC = 1
+
 -- 左右の指/耳や main/sub のように、同じアイテムが複数の部位の候補に
 -- 入っている事がある。1 個しか持っていないものを取り合うと、後から
 -- 付けた部位に移動して先の部位が空になる (装備が脱げる) ので、この
@@ -263,18 +267,27 @@ function M.equip_item_by_priority_tree(item_tree)
 	    end
 	end
     end
-    -- 装備を送った後の 1 秒。job/COR.lua がこの sleep を当てにしている
-    runner.wait(1)
+    -- 着替えで外れたロックは、1 秒後に M.tick で確かめて掛け直す。
+    -- 以前はここで 1 秒寝ていて、歌や強化のたびに tick ごと止まっていた
     if changed and locked_before then
-	local player_after = windower.ffxi.get_player()
-	if player_after ~= nil and not player_after.target_locked then
-	    utils.target_lockon(true)  -- 着替えで外れた分だけ掛け直す
-	end
+	relock_check_at = os.clock() + RELOCK_CHECK_SEC
+    end
+end
+
+local function relock_if_due()
+    if relock_check_at == nil or os.clock() < relock_check_at then
+	return
+    end
+    relock_check_at = nil
+    local player = windower.ffxi.get_player()
+    if player ~= nil and not player.target_locked then
+	utils.target_lockon(true)  -- 着替えで外れた分だけ掛け直す
     end
 end
     
 function M.tick(player)
     if player == nil then return end
+    relock_if_due()
     if player.status == pstatus.ENGAGED then
 	-- 118 は 妖蟲の髪飾り+1 用に許容する
 	if player.item_level == nil or player.item_level <= 109 then
