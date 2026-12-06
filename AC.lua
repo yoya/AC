@@ -94,50 +94,61 @@ local JunkItemIdSet = acitem.junk.JunkItemIdSet  -- 売却+廃棄 (かばんに�
 local SellItemIdSet = acitem.junk.SellItemIdSet
 local DropItemIdSet = acitem.junk.DropItemIdSet
 
-local idle_function_trade_items = function(tname, items, wait, enterWaits)
----    command.send('input /targetnpc')
-    local mob = windower.ffxi.get_mob_by_name(tname)
-    if mob == nil then
-        -- print("idle_function_trade_items: mob not found")
-        return 
+local trade_items_loop = function(mob, items, wait, enterWaits)
+    for i, id in pairs(items) do
+	if acitem.check_inventory_freespace() == false then
+	    break
+	end
+	if acitem.bags_has_item(id) then
+	    acitem.bags_to_inventory(id)
+	    runner.wait(1)
+	end
     end
-    if mob.name == tname then
-        for i, id in pairs(items) do
-            if acitem.check_inventory_freespace() == false then
-                break
-            end
-            if acitem.bags_has_item(id) then
-                acitem.bags_to_inventory(id)
-                runner.wait(1)
-            end
-        end
-	io_chat.print("↓ トレード開始 ↓")
-        for i, id in pairs(items) do
-	    if not control.auto then
-		break
+    io_chat.print("↓ トレード開始 ↓")
+    for i, id in pairs(items) do
+	if not control.auto then
+	    break
+	end
+	if acitem.inventory_has_item(id) then
+	    acitem.trade_by_item_id(mob, id)
+	    print("trade item:"..id)
+	    runner.wait(1)
+	    io_net.target_by_mob(mob)
+	    if (wait-2) > 0 then
+		runner.wait(wait-2)
 	    end
-            if acitem.inventory_has_item(id) then
-                acitem.trade_by_item_id(mob, id)
-		print("trade item:"..id)
-                runner.wait(1)
-                io_net.target_by_mob(mob)
-		if (wait-2) > 0 then
-		    runner.wait(wait-2)
-		end
-                runner.wait(1) -- targetからenter まで 1secの間を保証
-                for _, w in ipairs(enterWaits) do
-                    push_keys({"enter"})
-		    print("push enter > coroutine.sleep:"..w)
-                    runner.wait(1)
-                    io_net.target_by_mob(mob)
-                    runner.wait(w-1)
-                end
-            end
-        end
-	io_chat.print("↑ トレード終了 ↑")
-	control.auto = false
+	    runner.wait(1) -- targetからenter まで 1secの間を保証
+	    for _, w in ipairs(enterWaits) do
+		push_keys({"enter"})
+		print("push enter > coroutine.sleep:"..w)
+		runner.wait(1)
+		io_net.target_by_mob(mob)
+		runner.wait(w-1)
+	    end
+	end
     end
+    io_chat.print("↑ トレード終了 ↑")
+    control.auto = false
     runner.wait(1)
+end
+
+-- NPC (tname) に items を順にトレードする。NPC が居れば、レーンの中断不可
+-- ジョブとして起動して戻る。走っている間 tick は体を動かす処理をしない
+-- (runner.exclusive)。終わったら auto を下ろす
+local idle_function_trade_items = function(tname, items, wait, enterWaits)
+    local mob = windower.ffxi.get_mob_by_name(tname)
+    if mob == nil or mob.name ~= tname then
+        return
+    end
+    runner.start("trade", function()
+	trade_items_loop(mob, items, wait, enterWaits)
+    end, {
+	interruptible = false,
+	-- 中断・エラーでも、ループの末尾と同じく auto を下ろす
+	on_end = function()
+	    control.auto = false
+	end,
+    })
 end
 
 -- 金庫まで扱えるモーグリか (モグガーデン)
