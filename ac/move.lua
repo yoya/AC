@@ -688,7 +688,10 @@ function auto_move_to(zone_id, destTable, route_table)
 	end
 	-- 最後まで走り切ったか。中断・エラーと見分ける
 	local completed = false
-	local started = runner.start(MOVE_JOB, function()
+	-- 呼び出し元 (ac move、自動ルート、テキストへの反応) は一度きりなので、
+	-- 売却などでレーンが埋まっていたら空くまで待つ。レーンのジョブの
+	-- 中から呼ばれた時は、その場で走る
+	local started = runner.start_wait(MOVE_JOB, function()
 	    M.auto = true
 	    for i, dest in ipairs(destTable) do
 		local label = dest
@@ -723,8 +726,8 @@ function auto_move_to(zone_id, destTable, route_table)
 	    end,
 	})
 	if not started then
-	    print("auto_move_to: 他の処理が実行中なので起動しない",
-		  tostring(runner.current()), destTable[1])
+	    io_chat.warnf("auto_move_to: %s が終わらないので移動しない (%s)",
+			  tostring(runner.current()), tostring(destTable[1]))
 	end
     end
 end
