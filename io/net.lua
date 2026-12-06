@@ -72,7 +72,8 @@ end
 
 -- ターゲットが一致するまで tab を押し直す。
 -- 対象がターゲット不能になると無限に押し続けるので上限を設ける。
-local TARGET_RETRY_MAX = 20  -- 約 0.7 秒 x 20 = 14 秒
+-- 1 回 = <t> の反映待ち 0.5 + 0.1 + tab キー 0.5 + 0.1 = 約 1.2 秒。x 20 = 約 24 秒
+local TARGET_RETRY_MAX = 20
 
 -- running: 続けてよいかを返す関数。省くと control.auto を見る
 M.target_by_mob_ex = function(mob, running)
@@ -86,7 +87,9 @@ M.target_by_mob_ex = function(mob, running)
 			  mob and mob.name or "(nil)")
 	    return false
 	end
-	runner.wait(0.4)
+	-- <t> に反映されるまでの待ち。0.4 秒では合わずに tab を押す事が多かった
+	-- (ac runner stat で 48 回中 44 回) ので 0.5 秒にした
+	runner.wait(0.5)
 	local m = windower.ffxi.get_mob_by_target("t")
 	if m ~= nil then
 	    -- print("m.index ~= mob.index", m.index, mob.index)

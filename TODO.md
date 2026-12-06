@@ -141,7 +141,7 @@ help は今ハンドラ内に散っている文字列から自動生成する。
 | `job/BRD` のピアニッシモ | 2 秒 |
 | `prob` | t 秒 |
 | `role/Follower` の追従ステップ / `<bt>` 待ち | ステップ時間 / 0.3 秒 |
-| `role/Leader` の停止 / `io/net.target_by_mob_ex` | 0.2 秒 / 最大 14 秒 |
+| `role/Leader` の停止 / `io/net.target_by_mob_ex` | 0.2 秒 / 最大 24 秒 |
 | `battle.lua` のロックオン後退 | 0.2 + 0.5 秒 |
 | `io/ipc.send_party` | 0.2 秒 × 人数 |
 | `AC.lua` の `idle_function`（トレード・売却） | 数分 |

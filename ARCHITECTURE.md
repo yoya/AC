@@ -131,7 +131,7 @@ M.target_by_mob_ex = function(mob)
 
 | 関数 | 最大 |
 |---|---|
-| `io/net.target_by_mob_ex` | 14 秒（`TARGET_RETRY_MAX` × 0.7 秒） |
+| `io/net.target_by_mob_ex` | 24 秒（`TARGET_RETRY_MAX` × 1.2 秒） |
 | `item.use_equip_item` | delay + 4 秒（指輪ワープは delay=10 なので 14 秒） |
 | `io/ipc.send_party` | 0.2 秒 × アライアンス人数（最大 18）= 3.6 秒 |
 | `item.safes_to_inventory_by_set` / `bags_to_inventory_by_set` | 件数 × 0.5〜1 秒 |
