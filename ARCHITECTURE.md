@@ -74,7 +74,7 @@ pull.lua     + pull/        works.lua + works/   utils.lua + utils/
 
 | | 役割 | sleep |
 |---|---|---|
-| **tick** | 状態を読み、次にやることを決める | **しない**。しないので pcall で包める |
+| **tick** | 状態を読み、次にやることを決める | **しない**（1 秒以下の待ちがまだ残る）。`runner.run_protected` で毎回動かすので、例外が出ても次の周期から続く |
 | **実行レーン**（`runner.lua`） | キャラを操作する処理を、同時に 1 本だけ走らせる | `runner.wait` / `runner.wait_until` でだけ待つ |
 
 キャラを操作する処理 = `/input` の送信、キー、ターゲット、移動、メニュー操作。
@@ -90,11 +90,20 @@ FFXI のキャラは一度に 1 つのことしかできないので、レーン
   待ちと待ちの間の処理が半分だけ実行されることはない
 - メニューやトレードの UI 操作のように途中で止めると UI が残るものは
   `interruptible=false` にする。`ac stop` の `runner.cancel(true)` だけが止められる
+- 中断不可のジョブが走っている間、tick は体を動かす処理をしない
+  （`runner.exclusive()`。`AC.lua` の `tick_serial`）
 - `fn` の中で起きたエラーはレーンが捕まえて表示し、レーンを空ける
+- 中断されたジョブは二度と再開しないので、`fn` の末尾の後始末（`run(false)` など）は
+  実行されない。そういうものは `opts.on_end` に書く
+- 毎 tick 呼び直すもの（売却・トレードなど）は `start` で起動し、拒否されたら
+  次の tick に任せる。一度きりの要求（コマンド、テキストへの反応、自動ルート）は
+  `start_wait` で空くまで待つ。レーンのジョブの中から `start_wait` すると、
+  その場で同期的に実行する
 
-`ac/move` の `M.auto` + `M.auto_seq`、`zone/change` の `is_current()`、
-`AC.lua` の `tick_running`、`zone/256_WestAdoulin.lua` の `selljunk_running` は、
-レーンの世代管理に置き換えて消す。
+二重起動ガードは、`ac/move` の `M.auto_seq` と `AC.lua` の `tick_running` を消した。
+`zone/change` の `is_current()`（ゾーンイン完了待ちの古い起動を捨てる）と
+`zone/256_WestAdoulin.lua` の `selljunk_running`（「ここでは売った」の印）は
+役目が違うので残す。
 
 ### 時刻
 
