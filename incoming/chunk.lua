@@ -51,6 +51,10 @@ packet_handler[0x028] = function(packet)
 	-- auto attack
     elseif cate == 3 then
 	-- io_chat.print("0x028 cate:3 Weapon Skill finish")
+	local player = windower.ffxi.get_player()
+	if player ~= nil and packet.Actor == player.id then
+	    task.on_ws_done()
+	end
     elseif cate == 7 then
 	-- io_chat.print("0x028 cate:7 Weapon Skill start")
 	local id = packet["Actor"]
@@ -60,6 +64,7 @@ packet_handler[0x028] = function(packet)
 	local player = windower.ffxi.get_player()
 	if player.id == id then
 	    ac_stat.ws()
+	    task.on_ws_start()
 	end
     elseif cate == 4 then
 	-- 詠唱の完了

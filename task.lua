@@ -271,8 +271,21 @@ local function magic_stat_of(c)
     return st
 end
 
+-- 詠唱や WS の最中は、完了か中断が届くまで次を送らない。duration は送信
+-- からの秒なので、WS の構えが長い時や duration 0 の魔法では、まだ最中なのに
+-- 次を送っていた (ac task stat のログ)。届かなかった時にいつまでも止まらない
+-- よう、上限を置く
+local IN_ACTION_MAX_SEC = 8
+local function hold_in_action(now)
+    local t = now + IN_ACTION_MAX_SEC
+    if t > tick_next_time then
+	tick_next_time = t
+    end
+end
+
 -- 自分の詠唱が始まった (0x028)。last_magic の魔法かを確かめる
 function M.on_magic_start(spell_ja)
+    hold_in_action(os.clock())
     casting_magic = nil
     if last_magic ~= nil and os.clock() - last_magic.time < 10 and
 	string.find(last_magic.task.command, '/ma '..spell_ja..' ', 1, true) then
@@ -288,9 +301,22 @@ local POST_CAST_SEC = 3.5
 -- 次のタスクを送ってよい時刻を「今から POST_CAST_SEC 後」に置き直す。
 -- duration は魔法ごとの決め打ちで、完了の時点で平均 2〜13 秒余っていた
 -- (縮める)。逆に 3 秒未満しか残っていない魔法もあった (延ばす)。
--- 完了・中断が届かなかった時は、今まで通り duration で動く
-local function settle_after_cast(now)
+-- 完了・中断が届かなかった時は、今まで通り duration で動く。
+-- WS の完了でも同じだけ空ける (WS の後に足りるかは ac task stat で確かめる)
+local function settle_after_action(now)
     tick_next_time = now + POST_CAST_SEC
+end
+
+-- 自分の WS の構え (0x028 category 7)
+function M.on_ws_start()
+    hold_in_action(os.clock())
+end
+
+-- 自分の WS の完了 (0x028 category 3)
+function M.on_ws_done()
+    local now = os.clock()
+    last_done_at = now
+    settle_after_action(now)
 end
 
 -- 自分の詠唱が完了した (0x028 category 4)。手で唱えた魔法や、
@@ -311,7 +337,7 @@ function M.on_magic_done()
 	st.slack_sum = st.slack_sum + slack
 	st.slack_min = math.min(st.slack_min, slack)
     end
-    settle_after_cast(now)
+    settle_after_action(now)
 end
 
 function M.stat_show()
@@ -360,7 +386,7 @@ end
 
 -- 自分の詠唱が中断された (0x028)
 function M.on_magic_interrupted()
-    settle_after_cast(os.clock())
+    settle_after_action(os.clock())
     local m = casting_magic
     casting_magic = nil
     if m ~= nil then
