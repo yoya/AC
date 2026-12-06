@@ -761,8 +761,24 @@ local cmd_garden = function(zone, arg1)
 	-- longpush_key("enter", 0.2)
 	-- longpush_key("enter", 0.2)
 	longpush_key("enter", 1.0)
-	if not incoming_text.wait(greeting, 5) then
-	    io_chat.warn("モーグリの応答がありません")
+	-- 以前のログでは、5 秒を少し過ぎてから応答が出る事があった
+	if not incoming_text.wait(greeting, 10) then
+	    -- 応答が無いまま会話 (イベント) だけ開いて、操作できなくなる事が
+	    -- ある。どの画面か分からないのでメニューは操作せず、閉じて戻る
+	    local p = windower.ffxi.get_player()
+	    local t = windower.ffxi.get_mob_by_target("t")
+	    io_chat.warnf("モーグリの応答がありません status=%s <t>=%s 距離=%s",
+			  p and tostring(p.status) or "?",
+			  t and t.name or "なし",
+			  t and string.format("%.1f", math.sqrt(t.distance)) or "-")
+	    for _ = 1, 5 do
+		p = windower.ffxi.get_player()
+		if p == nil or p.status ~= pstatus.EVENT then
+		    break
+		end
+		push_keys({"escape"})
+		runner.wait(1)
+	    end
 	    return
 	end
 	runner.wait(0.5)  -- 表示からメニューが入力を受けるまでの余裕
