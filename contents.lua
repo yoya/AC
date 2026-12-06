@@ -4,6 +4,7 @@ __AC.contents = M
 
 local io_chat = require 'io/chat'
 local incoming_text = require 'incoming/text'
+local runner = require 'runner'
 
 -- Idle, Leveling, Ambus, Works, Mission, ...
 M.Idle        =  1
@@ -184,7 +185,12 @@ function M.npc_action_handler(zone, mob)
 	if c.npc_action_handlers ~= nil then
 	    for name, handler in pairs(c.npc_action_handlers) do
 		if mob.name == name then
-		    handler(zone, mob)
+		    -- ハンドラは NPC のメニューを操作して長く待つ (synergy 等)。
+		    -- レーンの中断不可ジョブとして起動して戻る。走っている間
+		    -- tick は体を動かす処理をしない (runner.exclusive)
+		    runner.start("npc "..name, function()
+			handler(zone, mob)
+		    end, {interruptible = false})
 		end
 	    end
 	end

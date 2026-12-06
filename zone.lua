@@ -4,6 +4,7 @@
 local utils = require 'utils'
 local ac_pos = require 'ac/pos'
 local acitem = require 'item'
+local runner = require 'runner'
 
 local M = {}
 __AC = __AC or {}
@@ -331,7 +332,11 @@ function M.npc_action_handler(zone, mob)
 	if handlers ~= nil then
 	    for name, handler in pairs(handlers) do
 		if mob.name == name then
-		    handler(zone, mob)
+		    -- contents.npc_action_handler と同じく、レーンの中断不可
+		    -- ジョブとして起動して戻る
+		    runner.start("npc "..name, function()
+			handler(zone, mob)
+		    end, {interruptible = false})
 		end
 	    end
 	end
