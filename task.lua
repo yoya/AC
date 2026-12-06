@@ -280,23 +280,38 @@ function M.on_magic_start(spell_ja)
     end
 end
 
--- 自分の詠唱が完了した (0x028 category 4)
+-- 自分の詠唱が完了・中断した後、次のタスクを送るまで空ける秒。
+-- ac task stat の実測で、完了から 1.7〜3.0 秒後に送った魔法が
+-- 「魔法を唱えることができない」になっていた。余裕を足して 3.5 秒
+local POST_CAST_SEC = 3.5
+
+-- 次のタスクを送ってよい時刻を「今から POST_CAST_SEC 後」に置き直す。
+-- duration は魔法ごとの決め打ちで、完了の時点で平均 2〜13 秒余っていた
+-- (縮める)。逆に 3 秒未満しか残っていない魔法もあった (延ばす)。
+-- 完了・中断が届かなかった時は、今まで通り duration で動く
+local function settle_after_cast(now)
+    tick_next_time = now + POST_CAST_SEC
+end
+
+-- 自分の詠唱が完了した (0x028 category 4)。手で唱えた魔法や、
+-- role/Healer のように task を通さずに送った魔法も含む
 function M.on_magic_done()
     local now = os.clock()
     last_done_at = now
     local m = casting_magic
     casting_magic = nil
-    if m == nil then
-	return  -- 手で唱えた魔法など、task が送ったものでない
+    if m ~= nil then
+	-- 計装は置き直す前の duration で数える
+	local st = magic_stat_of(m.task.command)
+	local cast = now - m.time
+	local slack = tick_next_time - now
+	st.n = st.n + 1
+	st.cast_sum = st.cast_sum + cast
+	st.cast_max = math.max(st.cast_max, cast)
+	st.slack_sum = st.slack_sum + slack
+	st.slack_min = math.min(st.slack_min, slack)
     end
-    local st = magic_stat_of(m.task.command)
-    local cast = now - m.time
-    local slack = tick_next_time - now
-    st.n = st.n + 1
-    st.cast_sum = st.cast_sum + cast
-    st.cast_max = math.max(st.cast_max, cast)
-    st.slack_sum = st.slack_sum + slack
-    st.slack_min = math.min(st.slack_min, slack)
+    settle_after_cast(now)
 end
 
 function M.stat_show()
@@ -345,6 +360,7 @@ end
 
 -- 自分の詠唱が中断された (0x028)
 function M.on_magic_interrupted()
+    settle_after_cast(os.clock())
     local m = casting_magic
     casting_magic = nil
     if m ~= nil then
