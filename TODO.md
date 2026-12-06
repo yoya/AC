@@ -106,7 +106,15 @@ help は今ハンドラ内に散っている文字列から自動生成する。
 3. **`task.lua` を `os.clock` にする** — os.clock 化は済み。残りは duration を、
    0x028 の詠唱完了 / 中断で早く終われるようにすること
    （`task.on_magic_start` / `on_magic_interrupted` が既にある）
-4. **移動・自動ルート・addon command をレーンに載せる** — 二重起動ガード 4 系統を消す
+4. **移動・自動ルート・addon command をレーンに載せる** — ほぼ済み。
+   レーンに載せたもの: 自動移動 ("move")、売却 ("sell")、NPC トレード ("trade")、
+   npc_action_handler、garden / wanted / ワークスの長い分岐、キャラを操作して
+   待つサブコマンド (`AC.lua` の `LANE_COMMANDS`)。中断不可のジョブの間、tick は
+   体を動かさない (`runner.exclusive`)。一度きりの要求は `runner.start_wait` で
+   レーンが空くのを待つ。
+   残り: event のハンドラの中の sleep (contents の incoming_text_handler、
+   `zone/change.automatic_trust_handler`、`io/ipc.warp_with_ring`、
+   `battle.incoming_text_handler`)。それと tick の pcall 化
 5. **残りの固定 sleep を観測ベースにする** — synergy / garden / patrol など。
    1 つずつ計装してから置き換える
 
@@ -130,10 +138,10 @@ help は今ハンドラ内に散っている文字列から自動生成する。
 
 | 場所 | 今の手法 |
 |---|---|
-| `AC.lua` の tick | `tick_running` + `TICK_STUCK_SEC`（働いていない。逐次ループなので到達しない） |
-| `ac/move.lua` | `M.auto` シングルトン + `M.auto_seq` 世代番号 |
-| `zone/change.lua` | `M.auto_move_seq` 世代番号 + `is_current()` |
-| `zone/256_WestAdoulin.lua` | `selljunk_running` フラグ |
+| `AC.lua` の tick | `tick_running` + `TICK_STUCK_SEC`（働いていない。逐次ループなので到達しない）。tick の pcall 化で消す |
+| `ac/move.lua` | ~~`M.auto_seq` 世代番号~~ 消した。`M.auto` は「移動中か」の表示として残す |
+| `zone/change.lua` | `M.auto_move_seq` + `is_current()`。レーンに入る前の待ち (ゾーンイン完了待ち) の古い起動を捨てるもので、レーンとは別の役目なので残す |
+| `zone/256_WestAdoulin.lua` | `selljunk_running`。二重起動ガードではなく「ここでは売った」の印なので残す |
 
 ---
 
