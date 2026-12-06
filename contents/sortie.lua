@@ -5,13 +5,14 @@
 
 local M = {}
 
-function M.mob_check(mob, me)
+-- mob が探している宝箱などか
+function M.mob_found(mob, me)
     local ac_pos = require 'ac/pos'
     if mob.valid_target and mob.is_npc and mob.status == 1 then
-	if string.contains(m.name, "Chest") or
-	    string.contains(m.name, "Casket") or
-	    string.contains(m.name, "Coffer") or
-	    string.contains(m.name, "Diaphanous Bitzer") then
+	if string.contains(mob.name, "Chest") or
+	    string.contains(mob.name, "Casket") or
+	    string.contains(mob.name, "Coffer") or
+	    string.contains(mob.name, "Diaphanous Bitzer") then
 	    if ac_pos.distance(mob, me) < 100 then
 		return true
 	    end
@@ -25,8 +26,8 @@ function M.mob_check(player, me)
     local mob_arr = windower.ffxi.get_mob_array()
     for i, mob in pairs(mob_arr) do
 	if M.mob_found(mob, me) then
-	    iochat.noticef("#### %s found (%d,%d,%d) ####",
-			   m.name, m.x, m.y, m.z)
+	    io_chat.noticef("#### %s found (%d,%d,%d) ####",
+			    mob.name, mob.x, mob.y, mob.z)
 	end
     end
 end
