@@ -52,6 +52,46 @@ local lane_cos = setmetatable({}, {__mode = "k"})
 -- run_protected で動かしている coroutine (tick)。レーンではない
 local protected_cos = setmetatable({}, {__mode = "k"})
 
+-- 計装: レーンのジョブの中の wait を、ジョブ名と呼び出し元ごとに数える
+-- (ac runner stat)。決め打ちの待ちのうち、実際に時間を食っているものから
+-- 状態を見る待ちに置き換える為。key => { n=回数, sum=合計秒 }
+local lane_wait_stat = {}
+
+local function lane_wait_record(sec)
+    local where = {}
+    for level = 3, 4 do  -- 1: この関数, 2: M.wait
+	local info = debug.getinfo(level, "Sl")
+	if info == nil then
+	    break
+	end
+	local src = string.match(info.short_src, "([^/\\]+/?[^/\\]+)$") or info.short_src
+	table.insert(where, src..":"..tostring(info.currentline))
+    end
+    local key = (current and current.name or "?").." | "..table.concat(where, " < ")
+    local st = lane_wait_stat[key]
+    if st == nil then
+	st = { n = 0, sum = 0 }
+	lane_wait_stat[key] = st
+    end
+    st.n = st.n + 1
+    st.sum = st.sum + sec
+end
+
+-- 合計秒の多い順に { key, n, sum } を返す
+function M.lane_wait_stat()
+    local list = {}
+    for key, st in pairs(lane_wait_stat) do
+	table.insert(list, { key = key, n = st.n, sum = st.sum })
+    end
+    table.sort(list, function(a, b) return a.sum > b.sum end)
+    return list
+end
+
+function M.lane_wait_stat_reset()
+    lane_wait_stat = {}
+end
+
+
 -- job の後始末。終わり方 (完了・エラー・中断・横取り) によらず 1 回だけ。
 -- 中断された job は二度と再開しないので、fn の末尾に書いた後始末
 -- (run(false) など) は実行されない。そういうものは opts.on_end に書く
@@ -198,6 +238,7 @@ end
 function M.wait(sec)
     local co = coroutine.running()
     if lane_cos[co] then
+	lane_wait_record(sec)
 	coroutine.yield(WAIT, sec)
 	return
     end

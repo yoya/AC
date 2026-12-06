@@ -1037,7 +1037,7 @@ local cmd_timer = function(arg1)
 end
 
 -- 実行レーンの様子を見る。probe は実機での確認用 (TODO.md「sleep とガード」段階 1)
-local cmd_runner = function(arg1)
+local cmd_runner = function(arg1, arg2)
     if arg1 == 'probe' then
 	runner.start("probe", function()
 	    -- runner.wait が実時間でどれだけ待つか。os.clock が壁時計かも見る
@@ -1053,6 +1053,20 @@ local cmd_runner = function(arg1)
 	end, {priority=runner.PRIORITY_TOP})
     elseif arg1 == 'cancel' then
 	io_chat.info("runner cancel:", tostring(runner.cancel(true)))
+    elseif arg1 == 'stat' then
+	-- レーンの中の待ち。ac runner stat reset で消去
+	if arg2 == 'reset' then
+	    runner.lane_wait_stat_reset()
+	    io_chat.info("runner stat: reset")
+	else
+	    io_chat.info("runner stat: レーンの中の runner.wait (合計秒の多い順に 15 件)")
+	    for i, e in ipairs(runner.lane_wait_stat()) do
+		if i > 15 then
+		    break
+		end
+		io_chat.printf("  n=%4d sum=%7.1f %s", e.n, e.sum, e.key)
+	    end
+	end
     else
 	local name, priority, sec = runner.current()
 	if name == nil then
@@ -1440,7 +1454,7 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
         print("test command")
         acmob.PartyTargetMob()
     elseif subcommand == 'runner' then
-	cmd_runner(arg1)
+	cmd_runner(arg1, arg2)
     elseif subcommand == 'task' and arg1 == 'stat' then
 	if arg2 == 'reset' then
 	    task.stat_reset()
@@ -1531,7 +1545,7 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	io_chat.print('    record char|spells - Record Status to LogFile')
 	io_chat.print('    reload             - Reload AC process')
 	io_chat.print('    roundtrip <period> - RoundTrip zone')
-	io_chat.print('    runner [probe|cancel] - Show/test action lane')
+	io_chat.print('    runner [probe|cancel|stat [reset]] - Show/test action lane')
         io_chat.print('    show mob|...       - Show something')
 	io_chat.print('    tick <period>      - Change tick period')
 	io_chat.print('    tick stat [reset]  - Show blocking time in tick')
