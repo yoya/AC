@@ -49,6 +49,8 @@ local seq = 0
 local current = nil  -- { id, name, priority, interruptible, co, started }
 -- レーンで動かした coroutine。中断済みのものも含む
 local lane_cos = setmetatable({}, {__mode = "k"})
+-- run_protected で動かしている coroutine (tick)。レーンではない
+local protected_cos = setmetatable({}, {__mode = "k"})
 
 -- job の後始末。終わり方 (完了・エラー・中断・横取り) によらず 1 回だけ。
 -- 中断された job は二度と再開しないので、fn の末尾に書いた後始末
@@ -151,7 +153,9 @@ function M.start_wait(name, fn, opts, timeout)
 	    platform.log("runner: %s が終わるのを待ってから %s を起動する",
 			 tostring(M.current()), name)
 	end
-	platform.sleep(0.2)
+	-- M.wait は後で定義される。run_protected の中 (tick) から呼ばれても
+	-- 正しく待てるよう、platform.sleep を直接呼ばない
+	M.wait(0.2)
     end
     return true
 end
@@ -192,13 +196,53 @@ end
 -- 自分自身が中断された後 (中で runner.start / cancel を呼んだ時) も
 -- レーンの中として yield する。drive がそこで再開をやめる
 function M.wait(sec)
-    if lane_cos[coroutine.running()] then
+    local co = coroutine.running()
+    if lane_cos[co] then
 	coroutine.yield(WAIT, sec)
+	return
+    end
+    if wait_observer ~= nil then
+	wait_observer(sec)
+    end
+    if protected_cos[co] then
+	coroutine.yield(WAIT, sec)  -- run_protected が代わりに寝る
     else
-	if wait_observer ~= nil then
-	    wait_observer(sec)
-	end
 	platform.sleep(sec)
+    end
+end
+
+-- fn をその場で実行し、終わるまで待つ。レーンには入らない。
+-- 自前の coroutine で動かすので、fn の中のエラーで呼んだ側ごと死なない
+-- (pcall は Lua 5.1 では yield をまたげないので、runner.wait する fn を
+-- 包めない)。fn の中の runner.wait は、ここが代わりに寝る。
+-- 成功したら true。エラーなら表示して false。同じエラーは 30 秒に 1 回だけ
+-- 表示する (毎 tick 落ちる時にチャットが埋まらないように)
+local last_error = { text = nil, t = 0 }
+local ERROR_REPEAT_SEC = 30
+
+function M.run_protected(name, fn)
+    local co = coroutine.create(fn)
+    protected_cos[co] = true
+    while true do
+	local ok, a, b = coroutine.resume(co)
+	if not ok then
+	    local text = tostring(a)
+	    local now = platform.clock()
+	    if text ~= last_error.text or now - last_error.t >= ERROR_REPEAT_SEC then
+		last_error = { text = text, t = now }
+		platform.log("runner: %s がエラーで止まった: %s", name, text)
+	    end
+	    return false
+	end
+	if coroutine.status(co) == "dead" then
+	    return true
+	end
+	if a ~= WAIT then
+	    platform.log("runner: %s が想定外の yield をした: %s(%s), %s(%s)",
+			 name, type(a), tostring(a), type(b), tostring(b))
+	    return false
+	end
+	platform.sleep(b)
     end
 end
 

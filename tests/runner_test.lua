@@ -250,4 +250,50 @@ do
     assert(ended and not runner.busy())
 end
 
+-- 12. run_protected: wait を代わりに寝て、エラーでも呼んだ側は死なない
+do
+    logs = {}
+    local steps = {}
+    local results = {}
+    table.insert(drivers, { wake = now, co = coroutine.create(function()
+	results[1] = runner.run_protected("ok", function()
+	    table.insert(steps, now)
+	    runner.wait(0.5)
+	    table.insert(steps, now)
+	end)
+	local function boom()
+	    runner.wait(0.1)
+	    error("tick boom")
+	end
+	results[2] = runner.run_protected("ng", boom)
+	-- 同じエラーは 30 秒に 1 回しか出さない
+	results[3] = runner.run_protected("ng", boom)
+	results[4] = "alive"
+    end) })
+    run_until(now + 2)
+    assert(results[1] == true and results[2] == false and results[3] == false, tostring(results[1])..tostring(results[2])..tostring(results[3]))
+    assert(results[4] == "alive")
+    -- 偽の時計は 0.05 刻みで進むので、その分の誤差は許す
+    assert(math.abs(steps[2] - steps[1] - 0.5) < 0.06, tostring(steps[1])..","..tostring(steps[2]))
+    assert(#logs == 1 and logs[1]:find("tick boom", 1, true), #logs)
+    assert(not runner.busy())  -- レーンには入らない
+end
+
+-- 13. run_protected の中から start_wait しても待てる (tick → 自動ルート)
+do
+    logs = {}
+    local started = nil
+    assert(runner.start("busy", function() runner.wait(1) end, { interruptible = false }))
+    table.insert(drivers, { wake = now, co = coroutine.create(function()
+	runner.run_protected("tick", function()
+	    started = runner.start_wait("move", function() end)
+	end)
+    end) })
+    run_until(now + 3)
+    assert(started == true, tostring(started))
+    for _, l in ipairs(logs) do
+	assert(not l:find("想定外", 1, true), l)
+    end
+end
+
 print("runner_test: ok")
