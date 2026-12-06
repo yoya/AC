@@ -13,6 +13,8 @@ local acmob = require 'mob'
 local command = require 'command'
 local pstatus = require 'player_status'
 local res = require 'resources'
+local acitem = require 'item'
+local io_chat = require 'io/chat'
 
 M.job_table = {
     -- スタンダードジョブ
@@ -69,6 +71,34 @@ local foods_melee = {'カルボナーラ', 'アラビアータ', '特上スシ',
 local foods_magic = {'フルーツパフェ', 'ペアクレープ'}
 
 local FOOD_STATUS = 251  -- res/buffs.lua [251] 食事
+
+-- 食事の名前 => アイテム id。初回に res.items から引く
+local food_ids = nil
+local food_warned = {}  -- res に無い名前を知らせたか
+
+local function food_id(name)
+    if food_ids == nil then
+	food_ids = {}
+	for id, item in pairs(res.items) do
+	    if item.ja ~= nil then
+		food_ids[item.ja] = id
+	    end
+	end
+    end
+    local id = food_ids[name]
+    if id == nil and not food_warned[name] then
+	food_warned[name] = true
+	io_chat.warnf("食事: %s は res.items に無い名前なので使わない", name)
+    end
+    return id
+end
+
+-- かばんに持っている食事か。持っていない物を /item すると
+-- 「コマンドでエラー」になり、3 分ごとに候補の数だけ失敗していた
+local function food_in_inventory(name)
+    local id = food_id(name)
+    return id ~= nil and acitem.inventory_count_by_item_id(id) > 0
+end
 
 local food_table = {
     WAR = foods_melee,
@@ -201,8 +231,9 @@ function M.tick(player)
 		local level = task.PRIORITY_LOW
 		-- command, delay, duration, period, eachfight
 		local t = task.new_task(c, i*3, 3, 30*60/10, false)
-		if fed then
-		    -- 食べた後に、候補の残りが積まれたまま走らないように外す
+		if fed or not food_in_inventory(f) then
+		    -- 食べた後に、候補の残りが積まれたまま走らないように外す。
+		    -- かばんに無い食事も積まない
 		    task.remove_task(level, t)
 		else
 		    task.set_task(level, t)
