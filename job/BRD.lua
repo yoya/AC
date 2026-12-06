@@ -716,18 +716,27 @@ local function ballad_sent(arg)
     if player == nil then
 	return
     end
-    if not utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then
+    if utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then
+	command.send("input /song "..song_name.." "..name)
+	return
+    end
+    -- ピアニッシモ → 2 秒待つ → 乗ったか確かめて歌う。tick を止めないよう、
+    -- レーンのジョブの中で待つ (以前はここで 2 秒寝て tick ごと止めていた)
+    local started = runner.start("brd ballad", function()
 	command.send("input /ja ピアニッシモ <me>")
 	runner.wait(2)
-	player = windower.ffxi.get_player()
-	if player == nil or
-	    not utils.table.contains(player.buffs or {}, PIANISSIMO_STATUS) then
+	local p = windower.ffxi.get_player()
+	if p == nil or not utils.table.contains(p.buffs or {}, PIANISSIMO_STATUS) then
 	    io_chat.infof("ピアニッシモが乗らないので %s を %s に歌わない",
 			  song_name, name)
 	    return
 	end
+	command.send("input /song "..song_name.." "..name)
+    end, {priority = runner.PRIORITY_HIGH})
+    if not started then
+	io_chat.infof("%s が実行中なので %s を %s に歌わない",
+		      tostring(runner.current()), song_name, name)
     end
-    command.send("input /song "..song_name.." "..name)
 end
 
 task.add_command_handler(BALLAD_COMMAND, ballad_sent)
