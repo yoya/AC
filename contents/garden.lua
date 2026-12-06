@@ -29,23 +29,26 @@ function M.tick(player)
     if mob.name == "Green Thumb Moogle" then
 	M.parent.AC.idle_function_sell_junk_items(mob)
     elseif mob.name == "Ephemeral Moogle" then
-        if acitem.check_inventory_freespace() then
-            for i, id in pairs(crystal_ids) do
-                if acitem.bags_has_item(id) then
-                    acitem.bags_to_inventory(id)
-                    runner.wait(1)
-                end
-            end
-        end
-        for i, id in pairs(crystal_ids) do
-            if acitem.inventory_has_item(id) then
-                acitem.trade_by_item_id(mob, id)
-                runner.wait(3)
-                io_net.target_by_mob(mob)
-            end
-        end
-        runner.wait(7)
-        io_net.target_by_mob(mob)
+        -- メニュー操作で長く待つので、レーンの中断不可ジョブにして戻る
+        runner.start("garden crystal", function()
+	    if acitem.check_inventory_freespace() then
+		for i, id in pairs(crystal_ids) do
+		    if acitem.bags_has_item(id) then
+			acitem.bags_to_inventory(id)
+			runner.wait(1)
+		    end
+		end
+	    end
+	    for i, id in pairs(crystal_ids) do
+		if acitem.inventory_has_item(id) then
+		    acitem.trade_by_item_id(mob, id)
+		    runner.wait(3)
+		    io_net.target_by_mob(mob)
+		end
+	    end
+	    runner.wait(7)
+	    io_net.target_by_mob(mob)
+        end, {interruptible = false})
     elseif mob.name == "Garden Furrow" or mob.name == "Garden Furrow #2"
            or mob.name == "Garden Furrow #3" then
         local id = 940 -- 反魂樹の根
@@ -53,22 +56,26 @@ function M.tick(player)
         control.auto = false
     elseif string.find(mob.name, "Mineral Vein") or
 	string.find(mob.name, "Arboreal Grove") then
-        while control.auto do
-            push_keys({"escape", "f8", "enter"})
-            runner.wait(2)
-            push_keys({"enter"})
-            runner.wait(3)
-            if acitem.diff_inventory_total_num() == 0 or
-                acitem.check_inventory_freespace() == false then
-                control.auto = false
-            end
-        end
+        runner.start("garden gather", function()
+	    while control.auto do
+		push_keys({"escape", "f8", "enter"})
+		runner.wait(2)
+		push_keys({"enter"})
+		runner.wait(3)
+		if acitem.diff_inventory_total_num() == 0 or
+		    acitem.check_inventory_freespace() == false then
+		    control.auto = false
+		end
+	    end
+        end, {interruptible = false})
     elseif mob.name == "Pond Dredger" then
-        control.auto = false
-        runner.wait(2)
-        push_keys({"escape", "f8", "enter"})
-        runner.wait(3)
-        push_keys({"enter"})
+        runner.start("garden pond", function()
+	    control.auto = false
+	    runner.wait(2)
+	    push_keys({"escape", "f8", "enter"})
+	    runner.wait(3)
+	    push_keys({"enter"})
+        end, {interruptible = false})
     end
 end
 
