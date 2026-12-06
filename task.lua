@@ -1,6 +1,9 @@
 -- タスクスケジューラ
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local assert_level, assert_task, task_contain, task_equal, task_index
 
 local control = require 'control'
 local command = require 'command'

@@ -1,6 +1,9 @@
 -- パーティ関連
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local create_member_info
 
 local res = require('resources')
 local io_chat = require 'io/chat'

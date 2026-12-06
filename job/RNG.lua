@@ -1,6 +1,9 @@
 -- 狩人
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local invoke_shoot
 
 local task = require 'task'
 local pstatus = require 'player_status'

@@ -2,6 +2,9 @@
 --- 移動処理。向き変更もここ
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local _auto_move_to, auto_move_to, contain_pos, move_to, move_to_action, move_to_action_faith, nearest_idx, stop
 
 local utils = require 'utils'
 local runner = require 'runner'
@@ -131,7 +134,7 @@ end
 -- 別ルートを経由して dest へ向かう時の中継点を選ぶ、つもりだった関数。
 -- 書きかけのまま止まっており、呼び出し元もない。未実装であることを
 -- 隠さないよう nil を返すだけにしてある。
-function relay_idx(pos, dest, route_table)
+function M.relay_idx(pos, dest, route_table)
     return nil
 end
 

@@ -1,4 +1,7 @@
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local search_enemy, search_prefer_enemy
 
 local command = require 'command'
 local io_net = require 'io/net'

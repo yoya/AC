@@ -1,6 +1,9 @@
 -- コルセア
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local COR_phantom_roll_up, phantom_roll, phantom_roll_double_up, roll_tick
 
 local utils = require 'utils'
 local control = require 'control'

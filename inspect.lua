@@ -8,6 +8,9 @@ local task = require 'task'
 local ac_party = require 'ac/party'
 local iam_leader = ac_party.iam_leader
 
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local is_alliance_joined
 local M = {
     ws_time = 0,
     sc_time = 0,

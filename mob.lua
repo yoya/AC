@@ -4,6 +4,9 @@ local utils = require('utils')
 local pstatus = require 'player_status'
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local is_mob_attackable, is_mob_linked
 
 -- 他との戦闘を中断してでも先に倒すべき敵
 M.more_attractive_enemy_list = {
@@ -76,7 +79,7 @@ local non_attackable_mobs = {
     --"Magh Bihu",
 }
 
-function is_mob_touchable(mob)  -- 宝箱とか
+function M.is_mob_touchable(mob)  -- 宝箱とか
     if mob.valid_target and mob.is_npc and
 	(mob.status == pstatus.IDLE or mob.status == pstatus.ENGAGED) and
 	not utils.table.contains(non_attackable_mobs, mob.name) then
@@ -137,6 +140,7 @@ function is_mob_attackable(mob)
 end
 
 M.is_mob_attackable = is_mob_attackable
+M.is_mob_linked = is_mob_linked
 
 local ignore_mobs = {
     "fep2",

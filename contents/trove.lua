@@ -1,10 +1,15 @@
 -- AMAN トローブ
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local BurningCircleFunction, GreysonFunction
 
 local control =  require 'control'
 local runner = require 'runner'
 local acitem =  require 'item'
+-- synergy の tick を写した名残で使っている (以前はグローバル関数だった)
+local target_and_lockon = require('contents/synergy').target_and_lockon
 local keyboard = require 'keyboard'
 local push_keys = keyboard.push_keys
 

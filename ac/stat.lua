@@ -1,6 +1,9 @@
 -- 統計情報。
 -- 倒した敵の count とか
 
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local table_has_data
 local M = {
     DefeatedEnemyTable = {},
     FallingEnemyTable = {},

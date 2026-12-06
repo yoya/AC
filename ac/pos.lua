@@ -2,6 +2,9 @@
 --- 位置関係の関数郡
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local current_pos, distance, distance2, distance_x, distance_y, is_near, target_distance, target_pos
 
 function target_pos(t)
     local mob = windower.ffxi.get_mob_by_target(t)

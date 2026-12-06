@@ -1,6 +1,9 @@
 -- 錬成
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local SynergyEngineerFunction_old, SynergyFurnaceFunction_old, add, common, finish, forward, operate, setup, start, target_and_lockon, thunder, wind
 
 local control = require 'control'
 local runner = require 'runner'
@@ -40,6 +43,7 @@ function target_and_lockon(mob)
     utils.target_lockon(true)
     runner.wait(1)
 end
+M.target_and_lockon = target_and_lockon  -- contents/trove も使う
 
 function forward()
     longpush_key("w", 1)  -- 前に詰める
@@ -156,7 +160,7 @@ function M.action(mob, a)
 end
 
 -- 錬成のスキル上げ
-function SynergyFurnaceFunction(zone, mob)
+function M.SynergyFurnaceFunction(zone, mob)
     if not control.auto then return end -- auto 時だけ処理
     M.mob_Furnace = mob
     if M.phase == M.PHASE_Engineer then
@@ -206,7 +210,7 @@ function SynergyFurnaceFunction(zone, mob)
 end
 
 -- 燃料をマンタンにする
-function SynergyEngineerFunction(zone, mob)
+function M.SynergyEngineerFunction(zone, mob)
     if not control.auto then return end -- auto 時だけ処理
     M.mob_Engineer = mob
     if M.phase == M.PHASE_Furnace then
@@ -402,7 +406,7 @@ function thunder(mob)
     io_chat.info("雷クリ投入")
     return common(mob, 4)
 end
-function dark(mob)
+function M.dark(mob)
     io_chat.info("闇クリ投入")
     return common(mob, 7)
 end

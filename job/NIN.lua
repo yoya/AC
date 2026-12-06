@@ -1,6 +1,9 @@
 -- 忍者
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local invoke_ninjutsu, toolbag_proc
 
 local role_Melee = require 'role/Melee'
 local acitem = require 'item'
@@ -62,7 +65,7 @@ function toolbag_proc(ninja_tools_list)
     end
 end
 
-function has_shika()
+function M.has_shika()
     
 end
 

@@ -1,6 +1,9 @@
 -- MagicBurst 役。黒魔道士/赤魔導士
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local invoke_magic, within_time
 
 local utils = require 'utils'
 local io_chat = require'io/chat'

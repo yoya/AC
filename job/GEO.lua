@@ -1,6 +1,9 @@
 -- 風水士
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local geo_release, geo_release_with_contexte, geo_setup, inde_setup
 
 local role_Sorcerer = require 'role/Sorcerer'
 

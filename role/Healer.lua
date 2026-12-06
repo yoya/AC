@@ -8,7 +8,7 @@ local ac_move = require 'ac/move'
 
 local M = {}
 
-function get_lower_hp_target(hpp_needed)
+function M.get_lower_hp_target(hpp_needed)
     local party = windower.ffxi.get_party()
     local min_hp = 99999
     local min_target = nil

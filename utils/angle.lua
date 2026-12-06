@@ -3,7 +3,7 @@
 local M = {}
 
 -- 0 は正として扱う(角度として都合がよい)
-function numsign(a)
+function M.numsign(a)
     if a < 0 then
 	return -1
     end

@@ -34,49 +34,12 @@ globals = {
 }
 
 --------------------------------------------------------------------
--- 【暫定】本来 local / M.* にすべきグローバル関数群
---
--- 現状これらは `function foo()` と local なしで定義されており、
--- 全ファイルが同一の Lua state を共有するため衝突リスクがある。
--- (実例: is_defensive は job/{BRD,COR,DNC,GEO}.lua で 4 重定義されており、
---        最後に require された GEO の定義だけが生き残っていた。
---        4 つとも本体が同一だった為に偶然無害だっただけ。修正済み)
---
--- ここに載せているのは既存コードの警告を黙らせる為の暫定措置。
--- local 化したらこの行から削除すること。新しい名前を足さないこと。
--- このリストを空にする事が、構成の片付けが終わった印。ARCHITECTURE.md を参照。
+-- グローバル関数は定義しない。以前ここにあった legacy_globals (暫定で
+-- 許していたグローバル関数の一覧) は、全部 local / M.* にして空にした。
+-- ファイルの中だけで使う関数は、ファイルの先頭で local 宣言してある。
+-- (実例: is_defensive が job/{BRD,COR,DNC,GEO}.lua で 4 重定義され、
+--  最後に require された定義だけが生き残っていた事故があった)
 --------------------------------------------------------------------
-local legacy_globals = {
-    -- AC.lua
-    "tick", "tick_serial", "drop_junk_items_in_inventory", "argument_means_on",
-    -- task.lua
-    "assert_task", "assert_level", "task_equal", "task_index", "task_contain",
-    -- mob.lua
-    "is_mob_linked", "is_mob_touchable", "is_mob_attackable",
-    -- inspect.lua / zone / utils
-    "is_alliance_joined", "pos_str", "_table_to_string", "norm", "numsign",
-    -- ac/
-    "nearest_idx", "relay_idx", "stop", "contain_pos", "move_to", "move_to_action",
-    "move_to_action_faith", "auto_move_to", "_auto_move_to", "create_member_info",
-    "target_pos", "target_distance", "current_pos", "distance", "distance2",
-    "distance_x", "distance_y", "is_near", "table_has_data",
-    -- contents/
-    "BurningCircleFunction", "GreysonFunction", "target_and_lockon", "forward",
-    "SynergyFurnaceFunction", "SynergyEngineerFunction",
-    "SynergyFurnaceFunction_old", "SynergyEngineerFunction_old",
-    "setup", "start", "add", "operate", "finish", "common",
-    "wind", "thunder", "dark", "search_prefer_enemy", "search_enemy",
-    -- role/
-    "get_lower_hp_target", "within_time", "invoke_magic",
-    -- job/
-    "invoke_ninjutsu", "toolbag_proc", "has_shika",
-    "phantom_roll", "roll_tick", "phantom_roll_double_up", "COR_phantom_roll_up",
-    "invoke_shoot", "provoke", "attacker", "defender",
-    "inde_setup", "geo_setup", "geo_release", "geo_release_with_contexte",
-}
-for _, name in ipairs(legacy_globals) do
-    table.insert(globals, name)
-end
 
 --------------------------------------------------------------------
 -- 警告の取捨選択

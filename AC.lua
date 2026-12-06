@@ -3,6 +3,9 @@ _addon.version = '1.3.0'
 _addon.commands = {'accountcluster', 'ac'}
 
 local M = {}
+-- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
+-- あるので、先に local で宣言しておく (グローバルにしない)
+local argument_means_on, drop_junk_items_in_inventory, tick, tick_serial
 __AC = M
 
 require('functions')
@@ -1359,7 +1362,7 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    if mob == nil then
 		print("no target")
 	    else
-		print("ac linked => ", is_mob_linked(mob))
+		print("ac linked => ", acmob.is_mob_linked(mob))
 	    end
 	elseif arg1 == 'nearest' then
 	    local prefer_condition = {
