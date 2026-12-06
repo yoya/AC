@@ -3,6 +3,7 @@
 local M = {}
 
 local role_Melee = require 'role/Melee'
+local task = require 'task'
 local role_Sorcerer = require 'role/Sorcerer'
 
 M.main_job_prob_table = {
