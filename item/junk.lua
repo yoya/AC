@@ -1095,18 +1095,37 @@ M.crystal_char_table = {
 --  [4110] = "dark_crystals",    -- 光の塊
 --  [4111] = "fire_crystals",    -- 闇の塊
 }
+-- モグ預け (半透明モグ) がこれを超えたら、溢れないよう店売りする
+local CRYSTAL_SELL_OVER = 4500
+
+-- モグ預けの量で、クリスタルを売るか決める。量が減れば売るのをやめる。
+-- char update は 0x113 (クリスタルの預け数を含む) と 0x118 (含まない) の
+-- 両方から来る。以前は 0x118 で「分からない」として全クリスタルを売る側に
+-- 入れ、外す事も無かったので、預けに余裕があっても店売りしていた。
+-- 預け数が入っていないイベントでは判断しない。
+-- クリスタルは上の固定リストに無い (コメントアウト) ので、外しても固定
+-- リストの品には影響しない。集合は AC.lua が参照を持っているので、作り
+-- 直さずに中身を書き換える
 function M.char_update_handler(char)
     for id, name in pairs(M.crystal_char_table) do
 	local p = char[name]
-	-- モグ預けが溢れそうなら店売り。分からない時も店売り。
-	-- char update のたびに呼ばれるので、同じ id を積まないようにする
-	if (p == nil or p > 4500) and M.JunkItemIdSet[id] ~= true then
-	    table.insert(M.JunkItems, id)
-	    M.SellItemIdSet[id] = true
-	    M.JunkItemIdSet[id] = true
+	if p ~= nil then
+	    local sell = p > CRYSTAL_SELL_OVER
+	    if sell and M.JunkItemIdSet[id] ~= true then
+		table.insert(M.JunkItems, id)
+		M.SellItemIdSet[id] = true
+		M.JunkItemIdSet[id] = true
+	    elseif not sell and M.SellItemIdSet[id] == true then
+		for i = #M.JunkItems, 1, -1 do
+		    if M.JunkItems[i] == id then
+			table.remove(M.JunkItems, i)
+		    end
+		end
+		M.SellItemIdSet[id] = nil
+		M.JunkItemIdSet[id] = nil
+	    end
 	end
     end
-    -- M.JunkItemIdSet = utils.table.convert_array_to_set(M.JunkItems)
 end
 acevent.add_listener("char update", M.char_update_handler)
 
