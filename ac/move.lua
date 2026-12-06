@@ -64,7 +64,8 @@ end
 -- tick の末尾で 1 度だけ呼ぶ。tick_serial のどこで return しても通るよう、
 -- AC.lua の tick() から呼ぶ事
 M.apply_run = function()
-    if M.auto then
+    -- 移動を一時停止して戦っている間は、戦闘 (battle/melee) が走行を持つ
+    if M.auto and not M.battle_paused then
 	-- 自動移動が走行を持っている。触らない
 	run_wanted = nil
 	return
@@ -162,11 +163,53 @@ M.look_forward = look_forward
 -- 自動移動の最中か。レーン (runner) の "move" ジョブが立て、on_end が下ろす。
 -- tick や zone/change はこれを見て、移動中の処理を飛ばす
 M.auto = false
+-- 移動中に交戦して、一時停止しているか (wait_battle_over)
+M.battle_paused = false
+
+-- 交戦が終わってから、次の敵に絡まれていないか見て動き出すまでの秒
+local BATTLE_RESUME_SEC = 2
+-- 1 回の戦闘を待つ上限
+local BATTLE_MAX_SEC = 600
+
+local function engaged()
+    local p = windower.ffxi.get_player()
+    return p ~= nil and p.status == pstatus.ENGAGED
+end
+
+-- 移動中に交戦したら (反撃の /attack など)、走るのをやめて戦闘に任せ、
+-- 交戦が終わってから移動を続ける。以前は交戦しても走り続けていた。
+-- 戦った時は true。戦闘不能になった時や、移動が止められた時は false と理由
+local function wait_battle_over()
+    if not engaged() then
+	return true, nil
+    end
+    io_chat.info("move: 交戦したので移動を止める")
+    windower.ffxi.run(false)
+    M.battle_paused = true
+    repeat
+	runner.wait_until(function() return not M.auto or not engaged() end,
+			  BATTLE_MAX_SEC, 0.5)
+	if M.auto then
+	    runner.wait(BATTLE_RESUME_SEC)  -- 続けて絡まれたら、また待つ
+	end
+    until not M.auto or not engaged()
+    M.battle_paused = false
+    local p = windower.ffxi.get_player()
+    if p ~= nil and p.status == pstatus.DEAD then
+	return false, "戦闘不能"
+    end
+    if not M.auto then
+	return false, "移動が止められた"
+    end
+    io_chat.info("move: 交戦が終わったので移動を再開する")
+    return true, nil
+end
 local MOVE_JOB = "move"
 
 -- 自動移動を止める。レーンで動いている移動も中断する (次の wait から戻らない)
 function stop()
     M.auto = false
+    M.battle_paused = false
     if runner.current() == MOVE_JOB then
 	runner.cancel(true)
     end
@@ -575,6 +618,15 @@ function move_to(route, route_table, next_route, reverse)
                 -- 地形に引っかかって 0.5 まで近づけないと永久に回るので時間で打ち切る
                 local move_deadline = os.time() + 60
                 while (distance(current_pos(), dpos) > 0.5 and M.auto) do
+		    if engaged() then
+			local ok, reason = wait_battle_over()
+			if not ok then
+			    io_chat.infof("move: %sので移動をやめる", reason)
+			    return false
+			end
+			-- 戦っていた分は、近づけない時間に数えない
+			move_deadline = os.time() + 60
+		    end
                     if os.time() > move_deadline then
                         io_chat.warnf("move: (%.1f,%.1f) に近づけないので打ち切る",
                                       dpos.x, dpos.y)
@@ -715,6 +767,7 @@ function auto_move_to(zone_id, destTable, route_table)
 	end, {
 	    on_end = function()
 		M.auto = false
+		M.battle_paused = false
 		-- 中断・エラーの時だけ止める。中断されると move_to の後ろの
 		-- run(false) は実行されないので、走りっぱなしになる。
 		-- 最後まで走り切った時は触らない。ルート末尾の {} (オートラン)
