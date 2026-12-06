@@ -779,7 +779,9 @@ local cmd_garden = function(zone, arg1)
 	arg1 == 'east' or arg1 == 'e' then  -- 東アドゥリン
 	local moogle = windower.ffxi.get_mob_by_name("Green Thumb Moogle")
 	push_keys({"escape"})
-	command.send("ac move mog")
+	-- レーンのジョブの中なので、移動はその場で走り切ってから戻る
+	-- (command.send で別に起動すると、このジョブが終わるまで待たされる)
+	ac_move.auto_move_to(zone, {"mog"}, aczone.get_route_table(zone))
 	runner.wait(3)
 	windower.ffxi.run(false)
 	local greeting = incoming_text.watch("どうしたクポ")
@@ -910,7 +912,9 @@ local cmd_patrol = function(zone, arg1, arg2)
 		    -- runner.wait(1)
 		    push_keys({"down", "enter"})  -- 東アドゥリンを選択
 		    runner.wait(8)
-		    command.send("ac move gob")
+		    -- レーンのジョブの中なので、移動はその場で走り切ってから戻る
+		    ac_move.auto_move_to(windower.ffxi.get_info().zone, {"gob"},
+					 aczone.get_route_table(windower.ffxi.get_info().zone))
 		    runner.wait(40)
 		    print("after sleep 50")
 		else
@@ -1071,7 +1075,7 @@ local cmd_runner = function(arg1)
     end
 end
 
-function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
+local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
     local player = windower.ffxi.get_player()
     local me = windower.ffxi.get_mob_by_target("me")
     local zone = windower.ffxi.get_info().zone
@@ -1546,6 +1550,40 @@ function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
     else
         io_chat.error("See ac help!!!")
     end
+end
+
+-- キャラを操作して待つサブコマンドは、レーン (runner) のジョブとして動かす。
+-- 以前は addon command の coroutine で tick と並行に動き、tick の task や
+-- 自動処理と入力がぶつかっていた。
+--   exclusive: メニューやキー操作。走っている間 tick は体を動かさない
+--   shared:    中断できるジョブ。tick は止めない (指輪ワープの待ちの間も
+--              戦闘や回復を続ける為)
+-- 載せないもの: 即時に終わるもの (stop を含む。レーンが埋まっていても
+-- 効かないと困る)、待つだけ・他のコマンドを呼ぶだけのもの (loop, timer,
+-- toward)
+local LANE_COMMANDS = {
+    garden = "exclusive", g = "exclusive",
+    house = "exclusive", h = "exclusive",
+    patrol = "exclusive", pat = "exclusive",
+    use = "exclusive",
+    login = "exclusive",
+    dropjunk = "exclusive",
+    enterloop = "exclusive", enterloop2 = "exclusive",
+    warp = "shared", dim = "shared", holla = "shared", mea = "shared",
+    roundtrip = "shared",
+}
+
+function M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
+    local mode = LANE_COMMANDS[subcommand and subcommand:lower() or ""]
+    if mode == nil then
+	dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
+	return
+    end
+    -- 手で打ったコマンドは一度きりなので、レーンが埋まっていたら空くまで
+    -- 待つ。自動移動 (MIDDLE) より強いので、移動中なら移動を止めて動く
+    runner.start_wait("cmd "..subcommand, function()
+	dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
+    end, {priority = runner.PRIORITY_HIGH, interruptible = mode ~= "exclusive"})
 end
 
 -- 乱数の初期化。
