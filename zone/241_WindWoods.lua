@@ -1,5 +1,7 @@
 -- ウィンダス森の区
 
+local command = require 'command'
+
 local M = { id = 241 }
 
 M.routes = {
