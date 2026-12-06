@@ -61,6 +61,12 @@ packet_handler[0x028] = function(packet)
 	if player.id == id then
 	    ac_stat.ws()
 	end
+    elseif cate == 4 then
+	-- 詠唱の完了
+	local player = windower.ffxi.get_player()
+	if player ~= nil and packet.Actor == player.id then
+	    task.on_magic_done()
+	end
     elseif cate == 8 then
 	local player = windower.ffxi.get_player()
 	if player ~= nil and packet.Actor == player.id then

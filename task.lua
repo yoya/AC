@@ -26,6 +26,8 @@ local task_table = {
 --ex) [M.PRIORITY_HIGH]   = { task1, task2, ... },
 
 local task_period_table = {}
+-- 次のタスクを送ってよい時刻。最後に送ったタスクの duration で決まる
+local tick_next_time = os.clock()
 -- 時刻はすべて os.clock() (秒未満まで測れる壁時計。実機確認済み)。
 -- os.time() は 1 秒単位なので、duration=2 が 1〜3 秒にばらついていた
 -- ex) command => { time=次に実行できる時刻, eachfight=戦闘毎にリセットするか }
@@ -249,6 +251,26 @@ local MAGIC_RETRY_DELAY = 5
 local last_magic = nil     -- 最後に送った /ma のタスク { level, task, time }
 local casting_magic = nil  -- 詠唱中の last_magic。手で唱えた魔法なら nil
 
+-- 計装: 詠唱にかかった時間と duration の余り (ac task stat)。
+-- 詠唱の完了で duration を切り上げる前に、完了の後どれだけ空ければ
+-- 「魔法を唱えることができない」にならないかを確かめる。
+-- command => { n=完了数, cast_sum, cast_max (送信→完了の秒),
+--              slack_sum, slack_min (完了の時に残っていた duration の秒),
+--              interrupted=中断数 }
+local magic_stat = {}
+local fail_gaps = {}  -- 「唱えることができない」が出た時、直前の完了から何秒か
+local last_done_at = nil
+
+local function magic_stat_of(c)
+    local st = magic_stat[c]
+    if st == nil then
+	st = { n=0, cast_sum=0, cast_max=0, slack_sum=0, slack_min=math.huge,
+	       interrupted=0 }
+	magic_stat[c] = st
+    end
+    return st
+end
+
 -- 自分の詠唱が始まった (0x028)。last_magic の魔法かを確かめる
 function M.on_magic_start(spell_ja)
     casting_magic = nil
@@ -256,6 +278,50 @@ function M.on_magic_start(spell_ja)
 	string.find(last_magic.task.command, '/ma '..spell_ja..' ', 1, true) then
 	casting_magic = last_magic
     end
+end
+
+-- 自分の詠唱が完了した (0x028 category 4)
+function M.on_magic_done()
+    local now = os.clock()
+    last_done_at = now
+    local m = casting_magic
+    casting_magic = nil
+    if m == nil then
+	return  -- 手で唱えた魔法など、task が送ったものでない
+    end
+    local st = magic_stat_of(m.task.command)
+    local cast = now - m.time
+    local slack = tick_next_time - now
+    st.n = st.n + 1
+    st.cast_sum = st.cast_sum + cast
+    st.cast_max = math.max(st.cast_max, cast)
+    st.slack_sum = st.slack_sum + slack
+    st.slack_min = math.min(st.slack_min, slack)
+end
+
+function M.stat_show()
+    local io_chat = require('io/chat')
+    io_chat.info("task stat: /ma ごとの 送信→完了 と、完了時に残っていた duration")
+    for c, st in pairs(magic_stat) do
+	if st.n > 0 then
+	    io_chat.printf("  %s n=%d cast(avg/max)=%.1f/%.1f slack(avg/min)=%.1f/%.1f 中断=%d",
+			   c, st.n, st.cast_sum / st.n, st.cast_max,
+			   st.slack_sum / st.n, st.slack_min, st.interrupted)
+	else
+	    io_chat.printf("  %s n=0 中断=%d", c, st.interrupted)
+	end
+    end
+    local gaps = {}
+    for _, g in ipairs(fail_gaps) do
+	table.insert(gaps, string.format("%.1f", g))
+    end
+    io_chat.infof("「唱えることができない」直前の完了からの秒: %s",
+		  #gaps > 0 and table.concat(gaps, " ") or "なし")
+end
+
+function M.stat_reset()
+    magic_stat = {}
+    fail_gaps = {}
 end
 
 local function retry_magic(m, reason)
@@ -282,6 +348,8 @@ function M.on_magic_interrupted()
     local m = casting_magic
     casting_magic = nil
     if m ~= nil then
+	local st = magic_stat_of(m.task.command)
+	st.interrupted = st.interrupted + 1
 	retry_magic(m, "詠唱中断")
     end
 end
@@ -289,6 +357,9 @@ end
 -- 詠唱の失敗。詠唱が始まる前に弾かれるので 0x028 は来ず、どの魔法かも
 -- 分からない。送った直後に届いた時だけ、最後に送った魔法の失敗とみなす
 incoming_text.add_listener("魔法を唱えることができない", function()
+    if last_done_at ~= nil and os.clock() - last_done_at < 10 then
+	table.insert(fail_gaps, os.clock() - last_done_at)
+    end
     local m = last_magic
     if m == nil or os.clock() - m.time > 3 then
 	return
@@ -296,8 +367,6 @@ incoming_text.add_listener("魔法を唱えることができない", function()
     last_magic = nil  -- 同じ失敗で二度積まない
     retry_magic(m, "詠唱失敗")
 end)
-
-local tick_next_time = os.clock()
 
 -- 最後に送ったタスクの duration の内か。詠唱やアビの最中を表す
 function M.busy()

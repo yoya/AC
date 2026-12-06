@@ -1425,6 +1425,13 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
         acmob.PartyTargetMob()
     elseif subcommand == 'runner' then
 	cmd_runner(arg1)
+    elseif subcommand == 'task' and arg1 == 'stat' then
+	if arg2 == 'reset' then
+	    task.stat_reset()
+	    io_chat.info("task stat: reset")
+	else
+	    task.stat_show()
+	end
     elseif subcommand == 'tick' and arg1 == 'stat' then
 	if arg2 == 'reset' then
 	    tick_stat_reset()
@@ -1512,6 +1519,7 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
         io_chat.print('    show mob|...       - Show something')
 	io_chat.print('    tick <period>      - Change tick period')
 	io_chat.print('    tick stat [reset]  - Show blocking time in tick')
+	io_chat.print('    task stat [reset]  - Show cast time and spare duration')
         io_chat.print('    use silt|...       - Use Item')
         io_chat.print('    ws any|...         - Change weapon skill')
         io_chat.print('    help               - Displays this help text')
