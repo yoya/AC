@@ -104,23 +104,27 @@ function M.incoming_text_handler(text)
 	if unity_point_div_10 < exchange_point then
 	    exchange_point = unity_point_div_10
 	end
-	push_keys({1, "right", "down", "enter"}) -- どうする？
-	push_keys({2, "right", "right", "right", "enter"}) -- 次へ進む
-	push_keys({2, "right", "down", "down", "enter"}) -- プライズパウダー
-	io_chat.info("ユニティポイント交換額", exchange_point)
-	runner.wait(3)
-	for c in tostring(exchange_point):gmatch(".") do
-	    -- io_chat.print(c)
-	    -- push_keys({c}) -- これで数字入力できない。
-	    M.dialog_keyinput(c)
-	    runner.wait(0.5)
-	end
-	runner.wait(1)
-	push_keys({"enter"})  -- ダミー (これないと動かない)
-	runner.wait(1)  -- <= まだ縮められるかも？
-	push_keys({"enter"})
-	runner.wait(1)  -- <= まだ縮められるかも？
-	push_keys({"enter", "up", "enter"})
+	-- 交換のメニュー操作。tick やレーンの処理とぶつからないよう、レーンの
+	-- 中断不可ジョブにする (その間 tick は体を動かさない)
+	runner.start_wait("redeem unity", function()
+	    push_keys({1, "right", "down", "enter"}) -- どうする？
+	    push_keys({2, "right", "right", "right", "enter"}) -- 次へ進む
+	    push_keys({2, "right", "down", "down", "enter"}) -- プライズパウダー
+	    io_chat.info("ユニティポイント交換額", exchange_point)
+	    runner.wait(3)
+	    for c in tostring(exchange_point):gmatch(".") do
+		-- io_chat.print(c)
+		-- push_keys({c}) -- これで数字入力できない。
+		M.dialog_keyinput(c)
+		runner.wait(0.5)
+	    end
+	    runner.wait(1)
+	    push_keys({"enter"})  -- ダミー (これないと動かない)
+	    runner.wait(1)  -- <= まだ縮められるかも？
+	    push_keys({"enter"})
+	    runner.wait(1)  -- <= まだ縮められるかも？
+	    push_keys({"enter", "up", "enter"})
+	end, {interruptible = false})
     end
 end
 
