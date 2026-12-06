@@ -98,6 +98,7 @@ do
 	runner.wait(1)
 	reached = 2
     end, { priority = runner.PRIORITY_LOW, interruptible = false }))
+    assert(runner.exclusive())
     assert(not runner.start("x", function() end, { priority = runner.PRIORITY_TOP }))
     assert(not runner.cancel())
     run_until(now + 1.5)

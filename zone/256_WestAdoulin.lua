@@ -5,7 +5,6 @@ local M = { id = 256 }
 local acitem = require 'item'
 local utils = require 'utils'
 local io_net = require 'io/net'
-local control = require 'control'
 local ac_equip = require 'ac/equip'
 
 M.orig_body_item_id = 0
@@ -212,9 +211,10 @@ function M.tick(player)
 	    if mob.distance < 30 then
 		io_net.target_by_mob_id(mob.id)
 		windower.ffxi.run(false)
-		if not selljunk_running then
-		    control.auto = true
-		    M.parent.AC.idle_function_sell_junk_items(mob)
+		-- 売却はレーンで起動して戻る。起動できた時だけ「ここでは売った」
+		-- 印を付ける。移動中などで起動できなければ次の tick でやり直す
+		if not selljunk_running and
+		    M.parent.AC.idle_function_sell_junk_items(mob) then
 		    selljunk_running = true
 		end
 	    else

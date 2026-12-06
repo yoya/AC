@@ -139,6 +139,12 @@ function M.busy()
     return current ~= nil
 end
 
+-- 中断できないもの (メニューやトレードなどの UI 操作) が走っているか。
+-- その間 tick は体を動かす処理をしない (AC.lua の tick_serial)
+function M.exclusive()
+    return current ~= nil and not current.interruptible
+end
+
 -- 走っているものの名前・優先度・経過秒。無ければ nil
 function M.current()
     if current == nil then

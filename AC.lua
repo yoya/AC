@@ -206,7 +206,7 @@ end
 -- かばんの空きより多いジャンクを捌くには何周も要る。多めに取る。
 local SELL_MAX_ROUND = 80
 
-local idle_function_sell_junk_items = function(mob)
+local sell_junk_items_loop = function(mob)
     print("Aggregate Bag Junk Items to Inventory")
     local prev_remain = math.huge
     local round = 0
@@ -240,6 +240,25 @@ local idle_function_sell_junk_items = function(mob)
     control.auto = false
     runner.wait(1)
     io_chat.notice("all売却 end")
+end
+
+-- ジャンクの集約・売却・廃棄を、レーンの中断不可ジョブとして起動して戻る。
+-- 数分かかるので tick の中で回さない。走っている間 tick は体を動かす処理を
+-- しない (runner.exclusive)。起動できたら true。既に走っている時や、
+-- 自動移動などがレーンを使っている時は起動せず false (次の tick で呼び直す)
+local idle_function_sell_junk_items = function(mob)
+    return runner.start("sell", function()
+	-- ループは control.auto の間だけ回る。西アドゥリンの zone tick は
+	-- auto off のまま呼ぶので、ここで立てる
+	control.auto = true
+	sell_junk_items_loop(mob)
+    end, {
+	interruptible = false,
+	-- 中断・エラーでも、終わったら auto を下ろす (ループの末尾と同じ)
+	on_end = function()
+	    control.auto = false
+	end,
+    })
 end
 M.idle_function_sell_junk_items = idle_function_sell_junk_items
 
@@ -489,6 +508,12 @@ function tick_serial()
 	return
     end
     timed("warp_handler", zone_change.warp_handler_tick)
+    -- 売却などの UI 操作がレーンで走っている間は、体を動かす処理をしない。
+    -- 以前はそれらが tick の中で回り、tick ごと止まっていたのと同じ状態。
+    -- warp_handler_tick は座標の跳びを追い続ける必要があるので、この手前
+    if runner.exclusive() then
+	return
+    end
     timed("zone", aczone.tick, player)
     timed("contents", contents.tick, player)
     timed("task", task.tick)
