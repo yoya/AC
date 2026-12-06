@@ -362,12 +362,20 @@ local idle_function = function()
 	idle_function_east_adoulin(mob)
     end
     -- ワークス応援
+    -- ワークスはメニュー操作で長く待つので、レーンの中断不可ジョブにして
+    -- 戻る。中断されたら各モジュールの auto を下ろす (works.stop と同じ)
     if mob.name == "Station Worker" then
-        works.boost.station_worker_function(zone, mob)
+	runner.start("works boost", function()
+	    works.boost.station_worker_function(zone, mob)
+	end, {interruptible = false,
+	      on_end = function() works.boost.auto = false end})
 	control.auto = false
     end
     if mob.name == "Ergon Locus" then
-	works.survey.ergon_locus_function()
+	runner.start("works survey", function()
+	    works.survey.ergon_locus_function()
+	end, {interruptible = false,
+	      on_end = function() works.survey.auto = false end})
     end
     contents.npc_action_handler(zone, mob)
     aczone.npc_action_handler(zone, mob)
