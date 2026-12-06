@@ -8,6 +8,8 @@
 --- 対象外 (素通し): 対象が <me> 以外 (ジャンプ <t>、かばう <p1> 等)、res に無い名前、
 --- チャージ制の JA (CHARGE_TYPES)。
 --- 「A; wait 1; B」のような連結は、対象の JA が 1 つでも使えなければ全体を使わない。
+--- COR のロールは「//cor roll <ロール名>」で積まれる (job/COR.lua の exec_roll が
+--- 着替えてから /ja <ロール名> <me> を送る) ので、それも <me> への JA として読む。
 --- 使わないと決めたコマンドを捨てるかは呼ぶ側の話 (task.get_task は捨てる)。
 
 local utils = require 'utils'
@@ -38,10 +40,17 @@ end
 -- コマンド文字列から /ja を取り出す。{ { name=, target= }, ... }
 -- 例) "input /ja ランパート <me>; wait 1; input /ma ケアルIII <me>"
 --     => { { name="ランパート", target="me" } }
+--     "//cor roll コルセアズロール" => { { name="コルセアズロール", target="me" } }
+-- 以前は //cor roll を読まず、ロールが再使用待ちの確認をすり抜けて、待ち中に
+-- 撃って「アビリティは使えなかった」になっていた (ロールの指示の 4 割ほど)
 function M.parse_ja(cmd)
     local list = {}
     for seg in string.gmatch(cmd, "[^;]+") do
 	local name, target = string.match(seg, "^%s*input%s+/ja%s+(.-)%s+<(%w+)>%s*$")
+	if name == nil then
+	    name = string.match(seg, "^%s*//cor roll%s+(.-)%s*$")
+	    target = "me"
+	end
 	if name ~= nil then
 	    table.insert(list, { name = name, target = target })
 	end

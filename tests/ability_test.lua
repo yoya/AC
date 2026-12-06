@@ -14,4 +14,7 @@ eq("input /ja ランパート <me>; wait 1; input /ma ケアルIII <me>", "ラ�
 assert(#ability.parse_ja("input /ma ケアルIII <me>") == 0)
 assert(#ability.parse_ja("input /pet たたかえ <t>") == 0)
 assert(#ability.parse_ja("input /ja ランパート <me>; wait 1; input /ja マジェスティ <me>") == 2)
+-- COR のロールは //cor roll で積まれる
+eq("//cor roll コルセアズロール", "コルセアズロール", "me")
+assert(#ability.parse_ja("//cor rollx") == 0)
 print("ability_test ok")
