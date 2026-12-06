@@ -21,14 +21,19 @@ function M.tick(player)
     end
     local t = windower.ffxi.get_mob_by_target("t")
     if t ~= nil and t.name == jct_name and t.valid_target then
-	utils.target_lockon(true)
-	windower.ffxi.run(true)
-	runner.wait(1)
-	windower.ffxi.run(false)
-	push_keys({"enter"})
-	runner.wait(1)
-	push_keys({"up", "enter"})
-	runner.wait(3)
+	-- 触って選ぶまで数秒待つので、レーンの中断不可ジョブにして戻る
+	runner.start("wanted junction", function()
+	    utils.target_lockon(true)
+	    windower.ffxi.run(true)
+	    runner.wait(1)
+	    windower.ffxi.run(false)
+	    push_keys({"enter"})
+	    runner.wait(1)
+	    push_keys({"up", "enter"})
+	    runner.wait(3)
+	end, {interruptible = false,
+	      -- 途中で中断されると run(true) のまま残るので止める
+	      on_end = function() windower.ffxi.run(false) end})
     end
 end
 
