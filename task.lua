@@ -304,6 +304,16 @@ function M.busy()
     return os.clock() < tick_next_time
 end
 
+-- task を通さずに送ったコマンド (role/Healer のケアル等) の後、sec 秒は
+-- 次のタスクを送らない。詠唱中に次の魔法を送ると失敗する。
+-- busy() も真になるので、その間は戦闘中の移動も止まる (battle/melee)
+function M.hold(sec)
+    local t = os.clock() + sec
+    if t > tick_next_time then
+	tick_next_time = t
+    end
+end
+
 M.tick = function()
     local now = os.clock()
     if now < tick_next_time then

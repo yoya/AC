@@ -1,7 +1,7 @@
 -- Healer 役。白魔、学者、赤魔
 
 local command = require 'command'
-local runner = require 'runner'
+local task = require 'task'
 local io_chat = require 'io/chat'
 local pstatus = require 'player_status'
 local ac_move = require 'ac/move'
@@ -39,9 +39,16 @@ M.cure_action_table = {
     { hp=500, mp=99, cure='ケアルIV', tp=650, waltz='ケアルワルツIV' },
 }
 
+-- ケアルを送ってから次を送るまで。唱えている間に次を送らない
+local CURE_INTERVAL_SEC = 2
+local last_cure_at = nil
+
 M.cure_if_party_h_pis_low = function(player, hp_need_cure)
     if player.status ~= pstatus.ENGAGED then
 	return  -- 戦闘してなければ、何もしない
+    end
+    if last_cure_at ~= nil and os.clock() - last_cure_at < CURE_INTERVAL_SEC then
+	return
     end
     local main_job = player.main_job
     local sub_job = player.sub_job
@@ -92,7 +99,12 @@ M.cure_if_party_h_pis_low = function(player, hp_need_cure)
 		    end
 		end
                 command.send(c)
-                runner.wait(2)
+                -- 以前はここで 2 秒寝て、tick ごと止めていた。今は 1 人送ったら
+                -- 抜けて、2 秒の間は自分も task も次を送らない。次の人は次の
+                -- tick 以降に、また p0 から見て決める
+                last_cure_at = os.clock()
+                task.hold(CURE_INTERVAL_SEC)
+                return
             end
         end
     end
