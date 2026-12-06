@@ -686,6 +686,8 @@ function auto_move_to(zone_id, destTable, route_table)
 	    print("auto_move_to: 移動中なので起動しない", destTable[1])
 	    return
 	end
+	-- 最後まで走り切ったか。中断・エラーと見分ける
+	local completed = false
 	local started = runner.start(MOVE_JOB, function()
 	    M.auto = true
 	    for i, dest in ipairs(destTable) do
@@ -706,12 +708,18 @@ function auto_move_to(zone_id, destTable, route_table)
 		local next_dest = destTable[i+1]
 		_auto_move_to(zone_id, dest, route_table, reverse, next_dest)
 	    end
+	    completed = true
 	end, {
-	    -- 中断されると move_to の後ろの run(false) は実行されないので、
-	    -- 走りっぱなしにならないようここで止める
 	    on_end = function()
 		M.auto = false
-		windower.ffxi.run(false)
+		-- 中断・エラーの時だけ止める。中断されると move_to の後ろの
+		-- run(false) は実行されないので、走りっぱなしになる。
+		-- 最後まで走り切った時は触らない。ルート末尾の {} (オートラン)
+		-- は「止まらずに走り続ける」の意味で、ゾーン境界を走り抜ける
+		-- のに使っている
+		if not completed then
+		    windower.ffxi.run(false)
+		end
 	    end,
 	})
 	if not started then
