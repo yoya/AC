@@ -732,7 +732,8 @@ local function ballad_sent(arg)
 	    return
 	end
 	command.send("input /song "..song_name.." "..name)
-    end, {priority = runner.PRIORITY_HIGH})
+    -- 優先度は自動移動と同じ MIDDLE。HIGH だと移動中に歌って移動を止める
+    end, {priority = runner.PRIORITY_MIDDLE})
     if not started then
 	io_chat.infof("%s が実行中なので %s を %s に歌わない",
 		      tostring(runner.current()), song_name, name)

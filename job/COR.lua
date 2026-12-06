@@ -84,7 +84,8 @@ function M.exec_roll(roll_name)
 	ac_equip.equip_item_by_priority_tree(M.roll_equip)
 	runner.wait(1)
 	command.send("input /ja "..roll_name.." <me>")
-    end, {priority = runner.PRIORITY_HIGH})
+    -- 優先度は自動移動と同じ MIDDLE。HIGH だと移動中に撃って移動を止める
+    end, {priority = runner.PRIORITY_MIDDLE})
     if not started then
 	io_chat.infof("roll: %s が実行中なので %s を撃たない",
 		      tostring(runner.current()), roll_name)

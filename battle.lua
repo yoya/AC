@@ -189,12 +189,14 @@ function M.incoming_text_handler(text)
 	    -- 下がり過ぎると melee が詰め直して往復する
 	    -- テキストのハンドラから直接キーを送ると、tick やレーンの処理と
 	    -- ぶつかる。レーンの中断可ジョブにする。埋まっていれば下がらない
-	    -- (すぐに古くなる反応なので待たない)
+	    -- (すぐに古くなる反応なので待たない)。
+	    -- 優先度は自動移動と同じ MIDDLE。HIGH だと ac move の途中で
+	    -- 絡まれた時に移動を中断して、その場で止まってしまう
 	    runner.start("back off", function()
 		utils.target_lockon(true)
 		runner.wait(0.2)
 		keyboard.longpush_key("s", 0.5)
-	    end, {priority = runner.PRIORITY_HIGH})
+	    end, {priority = runner.PRIORITY_MIDDLE})
 	end
     elseif string.contains(text, "の詠唱は中断された") then
 	if control.debug then
