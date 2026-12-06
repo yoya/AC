@@ -18,6 +18,7 @@ local io_net = require 'io/net'
 local io_chat = require 'io/chat'
 local keyboard = require 'keyboard'
 local command = require 'command'
+local task = require 'task'
 
 -- 掴めなかった回数。これだけ続いたらタゲを落として掴み直す
 local fail_count = 0
@@ -94,8 +95,13 @@ local last_attack = { index = nil, t = 0 }
 -- 交戦の要求を送る。送ったら true。
 -- 同じ敵に ATTACK_RESEND_SEC 秒以内に送っていたら送らない。交戦が成立して
 -- status が変わるまで 1 秒以上かかる事があり、毎 tick 送ると「そのコマンドは
--- 実行できない。少し時間をおいてから」で弾かれる (計装で確認)
+-- 実行できない。少し時間をおいてから」で弾かれる (計装で確認)。
+-- 詠唱中・WS の構え中 (と完了直後) も送らない (task.busy)。歌い始めや構えの
+-- 直後に送って、同じメッセージで弾かれていた (2026-12-07 のログ)
 function M.send_attack(c, mob)
+    if task.busy() then
+	return false
+    end
     local now = os.clock()
     if mob ~= nil and last_attack.index == mob.index and
 	now - last_attack.t < ATTACK_RESEND_SEC then

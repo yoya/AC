@@ -145,10 +145,13 @@ function M.reactive_tick(player)
     if not ac_target.want(mob) then
 	return false
     end
+    -- 詠唱中などで送れなければ反撃しない。次に殴られた時にまた来る
+    if not ac_target.send_attack('input /attack <t>', mob) then
+	return false
+    end
     if control.debug then
 	io_chat.info("反撃: "..mob.name)
     end
-    command.send('input /attack <t>')
     return true
 end
 

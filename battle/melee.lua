@@ -70,7 +70,7 @@ local function tick_switch_to_prefer_mob(mob)
     end
     if iam_leader() then
 	if ac_target.want(prefer_mob) then
-	    command.send('input /attack <t>')
+	    ac_target.send_attack('input /attack <t>', prefer_mob)
 	end
     else
 	--- 実リーダーが戦闘している敵に切り替える (p1 スロットとは限らない)
@@ -210,7 +210,9 @@ end
 local function tick_keep_attack()
     if iam_leader() or control.puller then
         if math.random(1, 10) <= 1 then
-            command.send('input /attack <t>')
+	    -- 詠唱中・WS の構え中や、同じ敵に送った直後は送らない
+	    ac_target.send_attack('input /attack <t>',
+				  windower.ffxi.get_mob_by_target("t"))
         end
     end
 end
