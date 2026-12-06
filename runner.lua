@@ -122,6 +122,40 @@ function M.start(name, fn, opts)
     return true
 end
 
+-- 一度きりの要求 (コマンド、テキストへの反応、ゾーン移動後の自動ルート) 用。
+-- start と違い、レーンが空くまで最大 timeout 秒 (既定 30) 待ってから起動する。
+-- 拒否すると要求がそのまま失われるため。毎 tick 呼び直すものは start を使う。
+-- 待つのは呼んだ coroutine なので、レーンの外 (event のハンドラ等) から呼ぶ。
+-- レーンのジョブの中から呼んだ時は、待つと自分を待つことになるので、
+-- その場で fn を実行する (そのジョブの一部になる)。
+-- 起動 (または実行) したら true、時間切れなら false
+function M.start_wait(name, fn, opts, timeout)
+    opts = opts or {}
+    if lane_cos[coroutine.running()] then
+	fn()
+	if opts.on_end ~= nil then
+	    opts.on_end()
+	end
+	return true
+    end
+    local deadline = platform.clock() + (timeout or 30)
+    local told = false
+    while not M.start(name, fn, opts) do
+	if platform.clock() >= deadline then
+	    platform.log("runner: %s が終わらないので %s を起動しない",
+			 tostring(M.current()), name)
+	    return false
+	end
+	if not told then
+	    told = true
+	    platform.log("runner: %s が終わるのを待ってから %s を起動する",
+			 tostring(M.current()), name)
+	end
+	platform.sleep(0.2)
+    end
+    return true
+end
+
 -- 走っているものを中断する。force なら interruptible=false のものも止める。
 -- 止めたら true
 function M.cancel(force)

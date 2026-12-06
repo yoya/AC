@@ -202,4 +202,52 @@ do
     assert(#logs == 1 and logs[1]:find("後始末", 1, true), logs[1])
 end
 
+-- 10. start_wait: 空くまで待って起動する。時間切れなら起動しない
+do
+    logs = {}
+    local order = {}
+    assert(runner.start("first", function()
+	runner.wait(1)
+	table.insert(order, "first")
+    end, { interruptible = false }))
+    -- レーンの外 (event のハンドラ相当) から呼ぶ。待つのは呼んだ coroutine
+    local result = nil
+    table.insert(drivers, { wake = now, co = coroutine.create(function()
+	result = runner.start_wait("second", function()
+	    table.insert(order, "second")
+	end)
+    end) })
+    run_until(now + 3)
+    assert(result == true)
+    assert(order[1] == "first" and order[2] == "second", table.concat(order, ","))
+    -- 時間切れ
+    assert(runner.start("long", function() runner.wait(10) end,
+			{ interruptible = false }))
+    local r2 = nil
+    table.insert(drivers, { wake = now, co = coroutine.create(function()
+	r2 = runner.start_wait("late", function() end, nil, 1)
+    end) })
+    run_until(now + 2)
+    assert(r2 == false)
+    assert(runner.cancel(true))
+    run_until(now + 1)
+end
+
+-- 11. start_wait をレーンの中から呼ぶと、その場で実行する
+do
+    local steps = {}
+    local ended = false
+    assert(runner.start("outer", function()
+	table.insert(steps, "outer1")
+	assert(runner.start_wait("inner", function()
+	    runner.wait(0.5)
+	    table.insert(steps, "inner")
+	end, { on_end = function() ended = true end }))
+	table.insert(steps, "outer2")
+    end))
+    run_until(now + 2)
+    assert(table.concat(steps, ",") == "outer1,inner,outer2", table.concat(steps, ","))
+    assert(ended and not runner.busy())
+end
+
 print("runner_test: ok")
