@@ -381,24 +381,6 @@ local idle_function = function()
     aczone.npc_action_handler(zone, mob)
 end
 
--- tick の二重起動ガード。ただし現状これは働かない。
---
--- tick を回しているのは load の while ループひとつだけで、tick() を呼ぶ
--- 場所も他にない。厳密に逐次なので tick_running が true のまま次の tick が
--- 来ることがなく、TICK_STUCK_SEC の復帰パスにも到達しない。
---
--- 元の狙いは「tick_serial が例外で落ちても復帰する」だったが、例外が出ると
--- ループの coroutine ごと死ぬので、そもそも次の tick が来ない。リロードする
--- まで沈黙する、という問題は今も残っている。
--- pcall では包めない。Windower の Lua は 5.1 で、pcall (C 関数) の内側から
--- coroutine.sleep の yield ができず
--- "attempt to yield across metamethod/C-call boundary" になるため。
--- 直すなら tick を毎回別の coroutine として起こし、この時刻ベースの
--- ガードで見張る形にする必要がある。ARCHITECTURE.md 参照。
-local tick_running = false
-local tick_started = 0
--- 売却などで数分かかることがあるので余裕を持たせる
-local TICK_STUCK_SEC = 300
 
 -- tick の各部分がどれだけ止めているかの計測 (ac tick stat)。
 -- sleep をレーンへ移す順番を決めるため。TODO.md「sleep とガード」段階 2
@@ -498,20 +480,10 @@ function tick()
     last_tick_start = c0
     tick_co = coroutine.running()
     runner.set_wait_observer(tick_wait_observer)
-    if tick_running then -- 二重に動かないガード
-        if os.time() - tick_started < TICK_STUCK_SEC then
-            return
-        end
-        io_chat.warnf("tick: 前回の tick が %d 秒以上終わっていないので再開します",
-                      TICK_STUCK_SEC)
-    end
-    tick_running = true
-    tick_started = os.time()
     tick_serial()
     -- tick_serial はどこでも return するので、走行の後始末はここでやる。
     -- 「誰も走りたいと言わなかった tick なら止める」
     timed("apply_run", ac_move.apply_run)
-    tick_running = false
     tick_stat_add("(tick)", os.clock() - c0)
     -- tick の間だけ見張る。load のループが tick の後に寝る分は数えない
     runner.set_wait_observer(nil)
@@ -1615,9 +1587,12 @@ windower.register_event('load', function()
     -- functions.loop は interval を呼び出し時に捕まえてしまうので、
     -- ac tick <period> で control.period を変えても効かなかった。
     -- 毎周 control.period を読み直す自前ループにする
+    -- tick は毎回 runner.run_protected で動かす。例外が出てもエラーを表示して
+    -- 次の周期から続ける。以前はループの coroutine ごと死に、リロードする
+    -- まで沈黙していた (pcall は yield をまたげないので包めなかった)
     coroutine.schedule(function()
 	while true do
-	    tick()
+	    runner.run_protected("tick", tick)
 	    runner.wait(control.period)
 	end
     end, 0)
