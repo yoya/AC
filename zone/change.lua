@@ -345,13 +345,20 @@ function M.automatic_trust_handler(zone, prev_zone, automatic_trust)
     if zone_object == nil then
 	return
     end
-    runner.wait(3)
-    for i, f in pairs(automatic_trust) do
-	io_chat.print("automatic_trust:".. f)
-	local c = string.format('input /ma %s <me>', f)
-	command.send(c)
-	runner.wait(7)
-    end
+    -- 自動ルートの移動 (レーンの "move") が終わるのを待ってから唱える。
+    -- 移動中に唱えると失敗する。以前は auto_move_to が移動を終えるまで
+    -- 戻らなかったので、この順序は呼び出しの並びだけで守られていた。
+    -- 中断可のジョブなので、唱えている間も戦闘は止めない
+    runner.start_wait("trust", function()
+	runner.wait(3)
+	for i, f in pairs(automatic_trust) do
+	    io_chat.print("automatic_trust:".. f)
+	    local c = string.format('input /ma %s <me>', f)
+	    command.send(c)
+	    task.hold(7)  -- 唱えている間、task に次を送らせない
+	    runner.wait(7)
+	end
+    end, nil, 300)
 end
 
 function M.zone_out_handler(zone)
