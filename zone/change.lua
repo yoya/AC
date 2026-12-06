@@ -263,6 +263,11 @@ local WARP_MOVE_CHECK_SEC = 5
 function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
 				    wait_zone_in)
     print("zone/change.automatic_routes_handler", zone)
+    -- 起動しなかった理由はチャットに出す (ログに残す)。以前は print (コンソール)
+    -- だけで、自動ルートが動かない時に理由がログから分からなかった
+    local function skip(reason)
+	io_chat.infof("自動ルート: 起動しない (%s) zone=%d", reason, zone)
+    end
     local started_at = os.time()
     -- 起動の世代を進める。判定の前に何秒も待つので、待っている間に次の
     -- ゾーン移動やワープが来たら、古い起動は捨てる。
@@ -271,13 +276,13 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
     local seq = M.auto_move_seq
     local function is_current()
 	if seq ~= M.auto_move_seq then
-	    print("zone/change: 新しい自動移動が来たのでこの起動は捨てる")
+	    skip("新しいゾーン移動・ワープが来た")
 	    return false
 	end
 	return true
     end
     if not control.automove then
-	print("control.automove is false")
+	skip("control.automove が off")
 	return
     end
     local zone_object = aczone.zone_table[zone]
@@ -297,6 +302,7 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
 	end
 	-- 時間切れも、新しいゾーン移動での中断も、待った側は何もしない
 	if not done then
+	    skip("ゾーンイン完了を待てなかった")
 	    return
 	end
     else
@@ -308,14 +314,14 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
     if not is_current() then return end
     local player = windower.ffxi.get_player()
     if player == nil or player.status == pstatus.DEAD then
-	io_chat.print("移動しない status: ", player and player.status)
+	skip("status="..tostring(player and player.status))
 	return
     end
     local pos = ac_pos.current_pos()
     -- 座標が取れない間は、どこにいるか分からない。モグハウスにいる事も
     -- 分からないので、判定せずに見送る
     if pos == nil then
-	print("zone/change: 座標が取れないので自動移動しない")
+	skip("座標が取れない")
 	return
     end
     if is_login and aczone.in_moghouse(zone, pos) then
@@ -326,16 +332,20 @@ function M.automatic_routes_handler(zone, prev_zone, is_login, automatic_routes,
     runner.wait(move_check_sec)
     if not is_current() then return end
     if not ac_pos.is_near(pos, 0.5) then
-	print("zone/change: 動いているので自動移動しない")
+	skip("動いている")
 	return
     end
     if ac_move.auto then
-	print("zone/change: 移動中なので自動移動を起動しない")
+	skip("移動中 (ac_move.auto)")
 	return
     end
     local sel = M.select_automatic_route(zone, prev_zone, automatic_routes)
     if sel ~= nil then
 	M.invoke_automatic_route(zone, sel)
+    else
+	local names = contents.name_table[contents.type]
+	skip(string.format("位置か条件 (contents=%s) に合うルートが無い",
+			   names ~= nil and names[1] or tostring(contents.type)))
     end
 end
 
