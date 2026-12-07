@@ -42,6 +42,27 @@ function M.logout()
     push_keys({"enter"})
 end
 
+-- エミネンスが足りなかった後の行き先。これまでは交換を無効にするだけで、
+-- 次に進むきっかけが無く、Eternal Flame の前で止まっていた (買えた時は
+-- 「Sparks Buying Finished.」で Defliaa へ走って売却に進む)。
+-- ルートは今いる場所に一番近い点から走るので、Defliaa 発のルートを使える。
+-- 同じ事を表すメッセージが続けて届く事があるので、10 秒以内は 1 回だけ
+local NOT_ENOUGH_DEBOUNCE_SEC = 10
+local not_enough_at = nil
+
+local function after_eminence_not_enough()
+    local now = os.clock()
+    if not_enough_at ~= nil and now - not_enough_at < NOT_ENOUGH_DEBOUNCE_SEC then
+	return
+    end
+    not_enough_at = now
+    if M.unity_point_redeem_enable and ac_char.unity_point() > 9 then
+	command.send("ac move def2nuna")  -- ユニティポイント交換へ
+    else
+	command.send("ac move def2mog")   -- モグハウスへ
+    end
+end
+
 function M.incoming_text_handler(text)
     if M.parent.type ~= M.parent.Redeem then
 	return
@@ -61,7 +82,7 @@ function M.incoming_text_handler(text)
 	string.contains(text, "エミネンスが足りません") or
 	string.contains(text, "アイテム等の交換に使用できるエミネンスポイントは、") then
 	M.eminence_point_redeem_enable = false
-	-- windower.ffxi.run(24 - me.x, -120 - me.y)
+	after_eminence_not_enough()
     elseif string.contains(text, "いくつ交換するにゃぁ？") then
 	M.eminence_point_redeem_enable = true -- まだ交換できるので戻す
     elseif string.contains(text, "all売却 end") then
