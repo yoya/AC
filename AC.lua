@@ -17,6 +17,7 @@ local utils = require 'utils'
 local command = require 'command'
 local task = require 'task'
 local runner = require 'runner'
+local role = require 'role'
 local works = require 'works'
 local contents = require 'contents'
 contents.AC = M
@@ -1417,6 +1418,23 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    io_chat.info("ac/move.auto", ac_move.auto)
 	    io_chat.info("ac/works survey.auto, boost.auto:",
 			 works.survey.auto, works.boost.auto)
+	elseif arg1 == 'tank' then
+	    -- パーティのタンク役と、メンバーごとの敵のターゲットを引き受けた秒
+	    local tank = role.party_tank()
+	    if tank == nil then
+		io_chat.info("タンク役: 決められない")
+	    else
+		io_chat.infof("タンク役: %s (%s) 理由=%s 引き受け %.0f 秒",
+			      tank.mob.name, tostring(tank.job), tank.by, tank.score)
+	    end
+	    local party = windower.ffxi.get_party()
+	    for i = 0, 5 do
+		local member = party["p"..i]
+		if member ~= nil and member.mob ~= nil then
+		    io_chat.printf("  %s 引き受け %.0f 秒", member.name,
+				   role.hold_score(member.mob.id))
+		end
+	    end
 	elseif arg1 == 'char' then
 	    ac_char.print()
 	elseif arg1 == 'chatcolor' then
