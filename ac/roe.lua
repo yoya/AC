@@ -63,6 +63,67 @@ local MAX_ACTIVE = 30
 -- 設定を送る間隔 (秒)。1 回に 1 つだけ送る
 local ACCEPT_INTERVAL_SEC = 2
 
+-- ユニティの目標は、今受領できるものが限られる:
+--   共通 A〜F (res の roe_categories 119〜124): 今週の組のものだけ
+--   リーダー別 (125〜133, 136, 137): 自分のユニティリーダーのものだけ
+-- 受領できない目標は送らない。どの組・どのリーダーかは roe_categories から引く。
+-- 組の番号は 0x110 の Unity (Shared) designator (0=A ... 5=F)、リーダーは
+-- 0x061 の Unity ID (1=ピエージェ ... 9=フラヴィリア)。10 / 11 をヨランオラン /
+-- シルヴィとしたのは、カテゴリの並びからの推定 (パケット定義に書かれていない)
+local SHARED_CATEGORIES = { [119]=0, [120]=1, [121]=2, [122]=3, [123]=4, [124]=5 }
+local LEADER_CATEGORIES = {
+    [125]=1, [126]=2, [127]=3, [128]=4, [129]=5, [130]=6, [131]=7, [132]=8, [133]=9,
+    [136]=10, [137]=11,
+}
+local group_of = nil          -- 目標 id => { shared = 組 } か { leader = Unity ID }
+local unity_id = nil          -- 自分のユニティリーダー (0x061)。分からなければ nil
+local shared_designator = nil -- 今週の共通目標の組 (0x110)。分からなければ nil
+
+local function build_groups()
+    group_of = {}
+    local res = require 'resources'
+    for cid, cat in pairs(res.roe_categories) do
+	local g = nil
+	if SHARED_CATEGORIES[cid] ~= nil then
+	    g = { shared = SHARED_CATEGORIES[cid] }
+	elseif LEADER_CATEGORIES[cid] ~= nil then
+	    g = { leader = LEADER_CATEGORIES[cid] }
+	end
+	if g ~= nil then
+	    for _, id in ipairs(cat.objectives or {}) do
+		group_of[id] = g
+	    end
+	end
+    end
+end
+
+-- 今受領できるか。受領できないと分かっている時は false と理由。
+-- 組やリーダーがまだ分からない時は受領できる側に倒す (送ってみる)
+local function acceptable(id)
+    if group_of == nil then
+	build_groups()
+    end
+    local g = group_of[id]
+    if g == nil then
+	return true
+    end
+    if g.shared ~= nil and shared_designator ~= nil and g.shared ~= shared_designator then
+	return false, "今週の共通目標ではない"
+    end
+    if g.leader ~= nil and unity_id ~= nil and g.leader ~= unity_id then
+	return false, "別のユニティの目標"
+    end
+    return true
+end
+
+function M.on_unity_id(id)
+    unity_id = id
+end
+
+function M.on_shared_designator(d)
+    shared_designator = d
+end
+
 local active = nil     -- 今の目標 id => 進捗。0x111 が届くまで nil (分からない)
 local complete = {}    -- 達成済みの目標 id => true (0x112)
 local sent = {}        -- 設定を送った目標 id => true。0x112 が届くまで送り直さない
@@ -97,6 +158,15 @@ function M.load()
     if last ~= nil then
 	M.on_active_packet(last)
     end
+    -- ユニティと今週の共通目標の組も、直前に届いたものを読む
+    local p061 = windower.packets.last_incoming(0x061)
+    if p061 ~= nil then
+	M.on_unity_id(packets.parse('incoming', p061)["Unity ID"])
+    end
+    local p110 = windower.packets.last_incoming(0x110)
+    if p110 ~= nil then
+	M.on_shared_designator(packets.parse('incoming', p110)["Unity (Shared) designator"])
+    end
 end
 
 local function name_of(id)
@@ -120,7 +190,7 @@ function M.tick()
 	count = count + 1
     end
     for _, id in ipairs(M.ROUTINE) do
-	if active[id] == nil and not complete[id] and not sent[id] then
+	if active[id] == nil and not complete[id] and not sent[id] and acceptable(id) then
 	    if count >= MAX_ACTIVE then
 		if not full_warned then
 		    full_warned = true
@@ -140,7 +210,9 @@ end
 
 -- ac roe: ROUTINE の目標の状態を表示する
 function M.show()
-    io_chat.infof("エミネンス目標の自動設定: %s", M.enabled and "on" or "off")
+    io_chat.infof("エミネンス目標の自動設定: %s ユニティ ID %s 今週の共通 %s",
+		  M.enabled and "on" or "off", tostring(unity_id),
+		  shared_designator ~= nil and string.char(65 + shared_designator) or "?")
     if active == nil then
 	io_chat.info("  今の目標がまだ分からない (0x111 が届いていない)")
     end
@@ -153,7 +225,8 @@ function M.show()
 	elseif sent[id] then
 	    state = "設定を送った (反映待ち)"
 	else
-	    state = "未設定"
+	    local ok, why = acceptable(id)
+	    state = ok and "未設定" or ("受領できない: "..why)
 	end
 	io_chat.printf("  %d %s: %s", id, name_of(id), state)
     end

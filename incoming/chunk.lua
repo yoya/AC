@@ -187,6 +187,8 @@ end
 
 -- Char Stats -- id がないので(パーティメンバーでなく)自分のみの情報？
 packet_handler[0x061] = function(packet)
+    -- 自分のユニティリーダー (エミネンス目標の自動設定で使う)
+    ac_roe.on_unity_id(packet["Unity ID"])
     local player = windower.ffxi.get_player()
     local char = {
 	main_job_id = packet["Main job"],
@@ -337,6 +339,8 @@ end
 
 -- Update Current Sparks via 110
 packet_handler[0x110] = function(packet)
+    -- 今週のユニティ共通目標の組 (エミネンス目標の自動設定で使う)
+    ac_roe.on_shared_designator(packet["Unity (Shared) designator"])
     local player = windower.ffxi.get_player()
     if player == nil then
 	print("packet_handler[0x110]: player == nil")
