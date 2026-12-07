@@ -11,6 +11,7 @@ local control = require 'control'
 local io_chat = require 'io/chat'
 local ac_ability = require 'ac/ability'
 local ac_move = require 'ac/move'
+local utils = require 'utils'
 
 local sneak_attack_ws = 'エヴィサレーション'
 
@@ -92,9 +93,27 @@ end
 
 -- point_of(mob, me) の点へ走り、敵を向いて command を送る。レーンの
 -- 中断不可ジョブで動くので、その間 tick の戦闘処理 (敵へ詰める動き) と
--- ぶつからない
+-- ぶつからない。
+-- ロックオン中は run(dx, dy) で敵に向かう方向にしか走れない (Opacha の計装で、
+-- 88 回中 79 回が移動 0、全てロックオン中)。走る間だけロックオンを外し、
+-- 撃つ前に戻す。戻すのは元々ロックしていた時だけ (毎回掛けると、タゲが
+-- 味方に移った所で固定される不具合を過去に起こしている)
 local function position_and_attack(name, mob_index, point_of, cmd)
+    local player0 = windower.ffxi.get_player()
+    local was_locked = player0 ~= nil and player0.target_locked
+    local function relock()
+	if was_locked then
+	    local p = windower.ffxi.get_player()
+	    if p ~= nil and not p.target_locked then
+		utils.target_lockon(true)
+	    end
+	end
+    end
     runner.start(name, function()
+	if was_locked then
+	    utils.target_lockon(false)
+	    runner.wait(0.3)  -- 外れるのを待つ
+	end
 	local deadline = os.clock() + POSITION_MAX_SEC
 	local arrived = false
 	local point = nil
@@ -136,15 +155,20 @@ local function position_and_attack(name, mob_index, point_of, cmd)
 			  tostring(player and player.target_locked))
 	end
 	if not arrived or mob == nil or me == nil then
+	    relock()
 	    return
 	end
 	ac_move.turn_to_pos(me.x, me.y, mob.x, mob.y)
+	relock()
 	runner.wait(0.3)
 	command.send(cmd)
 	-- JA → wait 1 → WS の構えまで待つ。構えで task も止まる
 	runner.wait(2)
     end, {interruptible = false,
-	  on_end = function() windower.ffxi.run(false) end})
+	  on_end = function()
+	      windower.ffxi.run(false)
+	      relock()  -- 途中で中断された時も戻す
+	  end})
 end
 
 -- TP があって不意打ち / だまし討ちが使える時、位置を取ってから WS に乗せる。
