@@ -10,7 +10,7 @@ local command = require 'command'
 local control = require 'control'
 local io_chat = require 'io/chat'
 local ac_ability = require 'ac/ability'
-local ac_move = require 'ac/move'
+local keyboard = require 'keyboard'
 local utils = require 'utils'
 
 local sneak_attack_ws = 'エヴィサレーション'
@@ -35,15 +35,19 @@ M.sub_job_prob_table = {
     { 10, 300, 'input /ja かすめとる <t>', 0 },
 }
 
--- 位置取りに使ってよい秒。着けなければ撃たずにやめる
-local POSITION_MAX_SEC = 3
--- 目標の点にこれだけ近づいたら着いたとする
-local ARRIVE_DIST = 0.5
--- 着けなかった後、次に試すまでの秒 (届かない位置を毎 tick 追わない)
+-- 位置取りに使ってよい秒。そろわなければ撃たずにやめる
+local POSITION_MAX_SEC = 4
+-- 敵を中心にした角度が、目標とこれ以内ならそろったとする
+local ANGLE_TOL = math.rad(25)
+-- 左右に回る時、1 回に押す秒
+local STRAFE_STEP = 0.25
+-- だまし討ちで下がる時、1 回に押す秒
+local BACK_STEP = 0.2
+-- そろわなかった後、次に試すまでの秒 (届かない位置を毎 tick 追わない)
 local RETRY_SEC = 10
--- だまし討ちの盾にする味方は、敵からこれ以内。遠いと後ろに回ると WS が届かない
+-- だまし討ちの盾にする味方は、敵からこれ以内。遠いと後ろに下がると WS が届かない
 local TA_ALLY_MAX = 4
--- 味方の後ろ、味方からこれだけ離れた所に立つ
+-- 味方より、敵からこれだけ遠くに立つ
 local TA_BEHIND = 1.0
 
 local last_try_at = nil
@@ -54,18 +58,20 @@ local function dist(a, b)
     return math.sqrt(dx * dx + dy * dy)
 end
 
--- 敵の真後ろの点。敵の向き facing (θ) の前方は (cos θ, -sin θ)。
--- ac/move の turn_to が (dx, dy) を向くのに atan2(dx, dy) - π/2 を
--- 渡しているのと同じ約束 (実機で確かめていない)
-local function behind_enemy(mob)
-    local k = mob.model_size + 1
-    return { x = mob.x - math.cos(mob.facing) * k,
-	     y = mob.y + math.sin(mob.facing) * k }
+-- (-π, π] に直す
+local function norm_angle(a)
+    while a > math.pi do a = a - 2 * math.pi end
+    while a <= -math.pi do a = a + 2 * math.pi end
+    return a
 end
 
--- 敵に一番近い味方の、敵から見て真後ろの点 (敵 - 味方 - 自分 の並び)。
--- 盾にできる味方がいなければ nil
-local function behind_ally(mob, me)
+-- 敵を中心に見た、p の方向の角度
+local function angle_around(mob, p)
+    return math.atan2(p.y - mob.y, p.x - mob.x)
+end
+
+-- 敵に一番近い味方 (自分以外)。敵から TA_ALLY_MAX 以内にいなければ nil
+local function nearest_ally(mob, me)
     local party = windower.ffxi.get_party()
     if party == nil then
 	return nil
@@ -83,91 +89,126 @@ local function behind_ally(mob, me)
 	    end
 	end
     end
-    if ally == nil or ally_dist > TA_ALLY_MAX or ally_dist < 0.1 then
+    if ally == nil or ally_dist > TA_ALLY_MAX then
 	return nil
     end
-    local ux = (ally.x - mob.x) / ally_dist
-    local uy = (ally.y - mob.y) / ally_dist
-    return { x = ally.x + ux * TA_BEHIND, y = ally.y + uy * TA_BEHIND }
+    return ally, ally_dist
 end
 
--- point_of(mob, me) の点へ走り、敵を向いて command を送る。レーンの
--- 中断不可ジョブで動くので、その間 tick の戦闘処理 (敵へ詰める動き) と
--- ぶつからない。
--- ロックオン中は run(dx, dy) で敵に向かう方向にしか走れない (Opacha の計装で、
--- 88 回中 79 回が移動 0、全てロックオン中)。走る間だけロックオンを外し、
--- 撃つ前に戻す。戻すのは元々ロックしていた時だけ (毎回掛けると、タゲが
--- 味方に移った所で固定される不具合を過去に起こしている)
-local function position_and_attack(name, mob_index, point_of, cmd)
+-- 不意打ちの目標: 敵の真後ろの角度。敵の向き facing (θ) の前方は
+-- (cos θ, -sin θ) (ac/move の turn_to が (dx, dy) を向くのに
+-- atan2(dx, dy) - π/2 を渡しているのと同じ約束。実機で確かめていない)。
+-- 後ろはその逆向き
+local function sneak_goal(mob)
+    return { angle = math.atan2(math.sin(mob.facing), -math.cos(mob.facing)) }
+end
+
+-- だまし討ちの目標: 敵に一番近い味方と同じ角度で、味方より遠く
+-- (敵 - 味方 - 自分 の並び)。盾にできる味方がいなければ nil
+local function trick_goal(mob, me)
+    local ally, ally_dist = nearest_ally(mob, me)
+    if ally == nil then
+	return nil
+    end
+    return { angle = angle_around(mob, ally), min_dist = ally_dist + TA_BEHIND }
+end
+
+-- ロックオンしたまま左右に動いて敵の周りを回り、goal_of(mob, me) の角度に
+-- そろえる。だまし討ちは、そろった後に後ろに下がって味方より遠くに立つ。
+-- そろったら command を送る。
+-- ロックオン中の左右移動は、敵を向いたまま敵の周りを回る。左右どちらが
+-- 近道かは、押してみて角度の差が縮まるかで決める (座標の向きの約束を
+-- 確かめていないので)。
+-- レーンの中断不可ジョブで動くので、その間 tick の戦闘処理 (敵へ詰める動き)
+-- とぶつからない
+local function position_and_attack(name, mob_index, goal_of, cmd)
     local player0 = windower.ffxi.get_player()
     local was_locked = player0 ~= nil and player0.target_locked
-    local function relock()
-	if was_locked then
+    local function restore_lock()
+	-- 回る為にこちらで掛けたロックオンだけ外す
+	if not was_locked then
 	    local p = windower.ffxi.get_player()
-	    if p ~= nil and not p.target_locked then
-		utils.target_lockon(true)
+	    if p ~= nil and p.target_locked then
+		utils.target_lockon(false)
 	    end
 	end
     end
     runner.start(name, function()
-	if was_locked then
-	    utils.target_lockon(false)
-	    runner.wait(0.3)  -- 外れるのを待つ
+	if not was_locked then
+	    utils.target_lockon(true)
+	    runner.wait(0.3)  -- 掛かるのを待つ
 	end
 	local deadline = os.clock() + POSITION_MAX_SEC
-	local arrived = false
-	local point = nil
-	-- 計装: 着けない理由を見る為の値 (debug の時に表示する)
-	local start_me = windower.ffxi.get_mob_by_target("me")
-	local start_dist = nil
-	local last_dist = nil
+	local key = "d"
+	local prev_abs = nil
+	local start_diff = nil
+	local diff = nil
+	local angle_ok = false
+	local dist_ok = false
+	local goal = nil
+	-- 1) 左右に回って角度をそろえる
 	while os.clock() < deadline do
 	    local mob = windower.ffxi.get_mob_by_index(mob_index)
 	    local me = windower.ffxi.get_mob_by_target("me")
 	    if mob == nil or me == nil or mob.hpp == 0 then
 		break
 	    end
-	    point = point_of(mob, me)  -- 敵も味方も動くので毎回出し直す
-	    if point == nil then
+	    goal = goal_of(mob, me)  -- 敵も味方も動くので毎回出し直す
+	    if goal == nil then
 		break
 	    end
-	    local dx = point.x - me.x
-	    local dy = point.y - me.y
-	    last_dist = math.sqrt(dx * dx + dy * dy)
-	    start_dist = start_dist or last_dist
-	    if last_dist < ARRIVE_DIST then
-		arrived = true
+	    diff = norm_angle(goal.angle - angle_around(mob, me))
+	    start_diff = start_diff or diff
+	    if math.abs(diff) < ANGLE_TOL then
+		angle_ok = true
 		break
 	    end
-	    windower.ffxi.run(dx, dy)
-	    runner.wait(0.1)
+	    -- 前回より離れたら逆へ回る (最初の向き違い、または行き過ぎ)
+	    if prev_abs ~= nil and math.abs(diff) > prev_abs + 0.05 then
+		key = (key == "d") and "a" or "d"
+	    end
+	    prev_abs = math.abs(diff)
+	    keyboard.longpush_key(key, STRAFE_STEP)
 	end
-	windower.ffxi.run(false)
-	local mob = windower.ffxi.get_mob_by_index(mob_index)
-	local me = windower.ffxi.get_mob_by_target("me")
+	-- 2) だまし討ち: 味方より遠くへ下がる
+	if angle_ok and goal ~= nil and goal.min_dist ~= nil then
+	    while os.clock() < deadline do
+		local mob = windower.ffxi.get_mob_by_index(mob_index)
+		local me = windower.ffxi.get_mob_by_target("me")
+		if mob == nil or me == nil then
+		    break
+		end
+		if dist(me, mob) >= goal.min_dist then
+		    dist_ok = true
+		    break
+		end
+		keyboard.longpush_key("s", BACK_STEP)
+	    end
+	else
+	    dist_ok = angle_ok
+	end
+	local arrived = angle_ok and dist_ok
 	if control.debug then
+	    local mob = windower.ffxi.get_mob_by_index(mob_index)
+	    local me = windower.ffxi.get_mob_by_target("me")
 	    local player = windower.ffxi.get_player()
-	    local moved = (start_me ~= nil and me ~= nil) and dist(start_me, me) or -1
-	    io_chat.infof("%s: 目標 (%.1f,%.1f) %s 距離 %.1f→%.1f 移動 %.1f ロック %s",
-			  name, point and point.x or 0, point and point.y or 0,
-			  arrived and "に着いた" or "に着けないのでやめる",
-			  start_dist or -1, last_dist or -1, moved,
-			  tostring(player and player.target_locked))
+	    io_chat.infof("%s: %s 角度の差 %.0f°→%.0f° 敵との距離 %.1f%s キー %s ロック %s",
+			  name, arrived and "そろった" or "そろわないのでやめる",
+			  math.deg(start_diff or 0), math.deg(diff or 0),
+			  (mob ~= nil and me ~= nil) and dist(mob, me) or -1,
+			  (goal ~= nil and goal.min_dist ~= nil)
+			      and string.format(" (要 %.1f 以上)", goal.min_dist) or "",
+			  key, tostring(player and player.target_locked))
 	end
-	if not arrived or mob == nil or me == nil then
-	    relock()
-	    return
+	if arrived then
+	    command.send(cmd)
+	    -- JA → wait 1 → WS の構えまで待つ。構えで task も止まる
+	    runner.wait(2)
 	end
-	ac_move.turn_to_pos(me.x, me.y, mob.x, mob.y)
-	relock()
-	runner.wait(0.3)
-	command.send(cmd)
-	-- JA → wait 1 → WS の構えまで待つ。構えで task も止まる
-	runner.wait(2)
+	restore_lock()
     end, {interruptible = false,
 	  on_end = function()
-	      windower.ffxi.run(false)
-	      relock()  -- 途中で中断された時も戻す
+	      restore_lock()  -- 途中で中断された時も戻す
 	  end})
 end
 
@@ -190,10 +231,10 @@ local function sneak_trick_tick(player)
     end
     if ac_ability.usable(SA_COMMAND) then
 	last_try_at = os.clock()
-	position_and_attack("thf sneak", mob.index, behind_enemy, SA_COMMAND)
-    elseif ac_ability.usable(TA_COMMAND) and behind_ally(mob, me) ~= nil then
+	position_and_attack("thf sneak", mob.index, sneak_goal, SA_COMMAND)
+    elseif ac_ability.usable(TA_COMMAND) and trick_goal(mob, me) ~= nil then
 	last_try_at = os.clock()
-	position_and_attack("thf trick", mob.index, behind_ally, TA_COMMAND)
+	position_and_attack("thf trick", mob.index, trick_goal, TA_COMMAND)
     end
 end
 
