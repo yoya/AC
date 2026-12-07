@@ -1622,6 +1622,16 @@ end
 -- 乱数の初期化。
 -- Lua 5.1 は seed 未設定だと毎回同じ乱数列になる。複垢で同時に起動すると
 -- 全員が同じ間隔・同じ判断で動いてしまうので、キャラ固有の値を混ぜる。
+-- エミネンス目標 (デイリー / マンスリーなど) は Windower の roe アドオンで
+-- 設定する (#3)。ロード時とゾーン移動の後に「roe set <プロファイル>」を送る。
+-- プロファイルは roe で先に保存しておく (//roe save routine)。roe は足りない
+-- 目標だけを設定し、達成済みの目標は送らない
+local ROE_PROFILE = "routine"
+local function schedule_roe_set()
+    -- currinfo / record char の後。この頃には達成済みの目標 (0x112) も roe に届いている
+    task.set_task_simple("roe set "..ROE_PROFILE, 8, 1)
+end
+
 local seed_random = function()
     local seed = os.time()
     local player = windower.ffxi.get_player()
@@ -1644,6 +1654,7 @@ windower.register_event('load', function()
     task.set_task_simple("ac inject currinfo1", 2, 1)
     task.set_task_simple("ac inject currinfo2", 4, 1)
     task.set_task_simple("//record char", 6, 1)
+    schedule_roe_set()
     -- 全ての準備が整ってから tick 起動。
     -- functions.loop は interval を呼び出し時に捕まえてしまうので、
     -- ac tick <period> で control.period を変えても効かなかった。
@@ -1724,6 +1735,7 @@ windower.register_event('zone change', function(zone, prev_zone)
     task.set_task_simple("ac inject currinfo1", 2, 1)
     task.set_task_simple("ac inject currinfo2", 4, 1)
     task.set_task_simple("//record char", 6, 1)
+    schedule_roe_set()
     control.enemy_filter = control.INIT_VALUES.enemy_filter
     control.enemy_range = control.INIT_VALUES.enemy_range
     control.puller = control.INIT_VALUES.puller
