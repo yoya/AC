@@ -14,7 +14,6 @@ local ac_buff = require('ac/buff')
 local ac_char = require('ac/char')
 local ac_party = require('ac/party')
 local role = require('role')
-local ac_roe = require('ac/roe')
 local ac_stat = require('ac/stat')
 
 local packet_handler = { }
@@ -388,23 +387,13 @@ packet_handler[0x118] = function(packet)
     acevent.fire("char update", char)
 end
 
--- エミネンス・レコードの今の目標。ビットで詰まっているので生データを読む
-packet_handler[0x111] = function(packet, data)
-    ac_roe.on_active_packet(data)
-end
-
--- エミネンス・レコードの達成済みの目標
-packet_handler[0x112] = function(packet, data)
-    ac_roe.on_log_packet(data)
-end
-
 function M.incoming_handler(id, data, modified, injected, blocked)
     local handler = packet_handler[id]
     --print("incoming_handler:",id)
     local done = false
     if handler ~= nil then
 	local packet = packets.parse('incoming', data)
-	handler(packet, data)  -- 生データが要るもの (0x111 など) の為に data も渡す
+	handler(packet)
 	done = true
     end
     if not done then  -- デバッグ用
