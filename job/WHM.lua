@@ -8,9 +8,9 @@ local M = {}
 
 M.main_job_prob_table = {
     -- { 100, 120, 'input /ma ディア <t>', 3, true },
-    { 100, 120, 'input /ma ディアII <t>', 3, true  },
-    { 100, 120, 'input /ma スロウ <t>', 3, true },
-    { 100, 120, 'input /ma パライズ <t>', 3, true },
+    --{ 100, 120, 'input /ma ディアII <t>', 3, true  },
+    --{ 100, 120, 'input /ma スロウ <t>', 3, true },
+    --{ 100, 120, 'input /ma パライズ <t>', 3, true },
     -- { 100, 120, 'input /ma アドル <t>', 3, true },
     { 50, 300-100, 'input /ma アディデック <me>', 5 },
     -- { 100, 180, 'input /ma オースピス <me>', 1 },
@@ -29,10 +29,10 @@ M.main_job_prob_table = {
     -- { 200, 60, 'input /ma ケアルII <p1>', 3 },
     { 10, 300, 'input /ma ブリンク <me>', 5},
     -- 神聖魔法スキル上げ
-    { 10, 15, 'input /ma バニシュ <t>', 2 },
-    { 10, 30, 'input /ma バニシュII <t>', 2.5 },
-    { 10, 45, 'input /ma バニシュIII <t>', 3 },
-    { 10, 60, 'input /ma ホーリー <t>', 3 },
+    --{ 10, 15, 'input /ma バニシュ <t>', 2 },
+    --{ 10, 30, 'input /ma バニシュII <t>', 2.5 },
+    --{ 10, 45, 'input /ma バニシュIII <t>', 3 },
+    --{ 10, 60, 'input /ma ホーリー <t>', 3 },
     { 10, 60, 'input /ma ホーリーII <t>', 3 },
     { 200, 600/2, 'input /ja デヴォーション <p2>', 0 },
 }
