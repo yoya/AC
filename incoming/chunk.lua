@@ -13,6 +13,7 @@ local control = require('control')
 local ac_buff = require('ac/buff')
 local ac_char = require('ac/char')
 local ac_party = require('ac/party')
+local role = require('role')
 local ac_stat = require('ac/stat')
 
 local packet_handler = { }
@@ -98,6 +99,17 @@ packet_handler[0x028] = function(packet)
 		    break
 		end
 	    end
+	end
+    end
+    -- 敵がパーティの誰を攻撃しているかを覚えて、タンク役の判断に使う
+    -- (role.party_tank)。通常攻撃と TP 技の 1 人目の対象だけを見る
+    if cate == 1 or cate == 11 then
+	local player = windower.ffxi.get_player()
+	local actor = packet["Actor"]
+	local target_id = packet["Target 1 ID"]
+	if player ~= nil and actor ~= player.id and not ac_party.is_member_id(actor) and
+	    (target_id == player.id or ac_party.is_member_id(target_id)) then
+	    role.on_enemy_action(actor, target_id)
 	end
     end
     -- 連携の検知。battlemod を参考にした。
