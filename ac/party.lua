@@ -230,6 +230,19 @@ function M.prop_match_if_exist(info, cond, propname)
     return false
 end
 
+-- パーティの人数 (フェイス込み)。別エリアのメンバーも枠を使うので、
+-- mob の有無は見ずに p0〜p5 を数える
+function M.party_size()
+    local party = windower.ffxi.get_party()
+    local count = 0
+    for i = 0, 5 do
+	if party ~= nil and party["p"..i] ~= nil then
+	    count = count + 1
+	end
+    end
+    return count
+end
+
 function M.count_member(cond)
     local count = 0
     for id, info in pairs(M.member_table) do

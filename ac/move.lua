@@ -28,6 +28,7 @@ local get_mob_position = acmob.get_mob_position
 local acitem = require 'item'
 
 local ac_party = require 'ac/party'
+local incoming_text = require 'incoming/text'
 local pstatus = require 'player_status'
 local pull = require 'pull'
 
@@ -233,6 +234,13 @@ function contain_pos(route, pos)
     return false
 end
 
+-- 「フェイスの呼び出し上限数に達しています」が出た時刻 (os.clock)。
+-- 呼んでいる途中のジョブが止められてもリスナーが残らないよう、一度だけ登録する
+local faith_limit_at = nil
+incoming_text.add_listener("フェイスの呼び出し上限数に達しています", function()
+    faith_limit_at = os.clock()
+end)
+
 function move_to_action_faith(f)
     if not ac_party.iam_leader() then
 	print("move_to_action_faith not iam_leader")
@@ -261,18 +269,21 @@ function move_to_action_faith(f)
     end
     windower.ffxi.run(false)
     runner.wait(1)
-    local party_count = ac_party.count_member()
-    io_chat.info("party_count", party_count)
-    if party_count == 0 then
-	party_count = 1  -- ソロの時
-    end
-    for i = 1, (6 - party_count) do
-	f = faith_list[i]
-	if f == nil then
-	    io_chat.errorf("faith_list[%d] f == nil", i)
+    -- 以前は count_member (AC が追っているメンバー表) から呼ぶ数を決めて
+    -- いたが、実際より少なく数えて呼びすぎ、「上限数に達しています」で
+    -- 1 体 7 秒ずつ無駄にしていた (issue #4)。1 体ごとに実際の人数を数え、
+    -- 上限のメッセージが出たらそこでやめる
+    local started_at = os.clock()
+    for _, name in ipairs(faith_list) do
+	if faith_limit_at ~= nil and faith_limit_at >= started_at then
+	    io_chat.info("フェイス: 呼び出し上限なので残りは呼ばない")
 	    break
 	end
-	command.send('input /ma '..f..' <me>')
+	if ac_party.party_size() >= 6 then
+	    io_chat.info("フェイス: パーティが 6 人なので残りは呼ばない")
+	    break
+	end
+	command.send('input /ma '..name..' <me>')
 	runner.wait(7.0)
     end
     --[[
