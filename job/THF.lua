@@ -113,6 +113,17 @@ local function sneak_goal(mob)
     return { angle = math.atan2(math.sin(mob.facing), -math.cos(mob.facing)) }
 end
 
+-- 敵がこちらを向いている (狙われている) とみなす、敵の正面と自分の方向の差
+local FACING_ME_TOL = math.rad(45)
+local facing_me_noted_at = nil  -- debug の表示を間引く
+
+-- 敵がこちらを向いているか。向いていると、回り込んでも敵が向き直るので
+-- 後ろに回れない (不意打ちの位置取りの失敗の多くがこれ)
+local function enemy_facing_me(mob, me)
+    local front = math.atan2(-math.sin(mob.facing), math.cos(mob.facing))
+    return math.abs(norm_angle(angle_around(mob, me) - front)) < FACING_ME_TOL
+end
+
 -- だまし討ちの目標: 敵に一番近い味方と同じ角度で、味方より遠く
 -- (敵 - 味方 - 自分 の並び)。盾にできる味方がいなければ nil
 local function trick_goal(mob, me)
@@ -272,7 +283,17 @@ local function sneak_trick_tick(player)
     if mob == nil or me == nil or not mob.valid_target or mob.hpp == 0 then
 	return
     end
-    if ac_ability.usable(SA_COMMAND) then
+    local sneak_ok = ac_ability.usable(SA_COMMAND)
+    if sneak_ok and enemy_facing_me(mob, me) then
+	-- 狙われている間は後ろに回れない。だまし討ちが使えればそちらにする
+	sneak_ok = false
+	if control.debug and (facing_me_noted_at == nil or
+			      os.clock() - facing_me_noted_at > RETRY_SEC) then
+	    facing_me_noted_at = os.clock()
+	    io_chat.info("thf sneak: 敵がこちらを向いているので不意打ちはしない")
+	end
+    end
+    if sneak_ok then
 	last_try_at = os.clock()
 	position_and_attack("thf sneak", mob.index, sneak_goal, SA_COMMAND, SA_STATUS)
     elseif ac_ability.usable(TA_COMMAND) and trick_goal(mob, me) ~= nil then
