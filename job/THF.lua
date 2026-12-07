@@ -26,6 +26,8 @@ local TA_STATUS = 87  -- res/buffs.lua [87] だまし討ち
 local WS_COMMAND = 'input /ws '..sneak_attack_ws..' <t>'
 -- JA を送ってから効果が付くまで待つ上限
 local JA_EFFECT_WAIT_SEC = 2
+-- WS を送ってから構えが来るまで待つ上限。来なければ 1 回だけ送り直す
+local WS_START_WAIT_SEC = 1
 
 M.main_job_prob_table = {
     { 10, 300, 'input /ja ぬすむ <t>', 0 },
@@ -42,8 +44,9 @@ M.sub_job_prob_table = {
     { 10, 300, 'input /ja かすめとる <t>', 0 },
 }
 
--- 位置取りに使ってよい秒。そろわなければ撃たずにやめる
-local POSITION_MAX_SEC = 4
+-- 位置取りに使ってよい秒。そろわなければ撃たずにやめる。
+-- 4 秒では、敵の正面側から始めた時に回り切れない事があった (52 回中 10 回)
+local POSITION_MAX_SEC = 6
 -- 敵を中心にした角度が、目標とこれ以内ならそろったとする
 local ANGLE_TOL = math.rad(25)
 -- 左右に回る時、1 回に押す秒
@@ -219,14 +222,30 @@ local function position_and_attack(name, mob_index, goal_of, cmd, status)
 					  JA_EFFECT_WAIT_SEC)
 	    local player = windower.ffxi.get_player()
 	    local tp = player and player.vitals.tp or 0
-	    if got and tp >= 1000 then
+	    local sent = 0
+	    local started = false
+	    -- JA の直後は WS の入力が受け付けられず、構えもエラーも出ない事がある
+	    -- (41 回中 6 回)。構えが来なくて効果も TP も残っていれば 1 回だけ送り直す
+	    while got and sent < 2 do
+		player = windower.ffxi.get_player()
+		tp = player and player.vitals.tp or 0
+		if tp < 1000 or not has_buff(status) then
+		    break
+		end
+		local sent_at = os.clock()
 		command.send(WS_COMMAND)
-		runner.wait(1)  -- WS の構えが届くまで。構えで task も止まる
+		sent = sent + 1
+		started = runner.wait_until(function()
+		    return task.last_ws_start_at ~= nil and task.last_ws_start_at >= sent_at
+		end, WS_START_WAIT_SEC)
+		if started then
+		    break
+		end
 	    end
 	    if control.debug then
-		io_chat.infof("%s: 効果 %s TP %d %s", name,
-			      got and "付いた" or "付かない", tp,
-			      (got and tp >= 1000) and "→ WS" or "→ WS しない")
+		io_chat.infof("%s: 効果 %s TP %d WS 送信 %d 回 構え %s", name,
+			      got and "付いた" or "付かない", tp, sent,
+			      started and "来た" or "来ない")
 	    end
 	end
 	restore_lock()

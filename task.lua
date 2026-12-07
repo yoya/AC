@@ -310,9 +310,15 @@ local function settle_after_action(now)
     tick_next_time = now + POST_CAST_SEC
 end
 
+-- 自分の WS の構えを最後に受け取った時刻 (os.clock)。WS を送った後に
+-- 構えが来たかを見るのに使う (job/THF)
+M.last_ws_start_at = nil
+
 -- 自分の WS の構え (0x028 category 7)
 function M.on_ws_start()
-    hold_in_action(os.clock())
+    local now = os.clock()
+    M.last_ws_start_at = now
+    hold_in_action(now)
 end
 
 -- 自分の WS の完了 (0x028 category 3)
