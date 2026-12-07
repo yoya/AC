@@ -10,9 +10,14 @@ local magic_burst_jobs = { "BLM", "SCH", "GEO" }
 local range_jobs = { "RNG", "COR" }
 local healer_jobs = { "WHM", "RDM", "SCH", "PLD" }
     
+-- job (メインジョブの英略称) がタンクジョブか
+function M.is_tank_job(job)
+    return utils.table.contains(tank_jobs, job)
+end
+
 function M.iam_tank_job()
     local player = windower.ffxi.get_player()
-    return utils.table.contains(tank_jobs, player.main_job)
+    return M.is_tank_job(player.main_job)
 end
 function M.iam_skill_chain_job()
     local player = windower.ffxi.get_player()

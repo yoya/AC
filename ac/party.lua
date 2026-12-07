@@ -146,23 +146,11 @@ function M.has_job_member_in_party(jobName)
     return M.count_member({ main_job = jobName }) > 0
 end
 
--- パーティメンバーのタンクとみなすジョブ
-M.TANK_JOBS = { "PLD", "RUN", "WAR" }
-
-function M.is_tank_job(job)
-    for _, j in ipairs(M.TANK_JOBS) do
-	if j == job then
-	    return true
-	end
-    end
-    return false
-end
-
 function M.has_tank_job_member_in_party()
-    for _, job in ipairs(M.TANK_JOBS) do
-	if M.count_member({ main_job = job }) >= 1 then
-	    return true
-	end
+    if M.count_member( { main_job="PLD" } ) +
+	M.count_member( { main_job="RUN" } ) +
+	M.count_member( { main_job="WAR" } ) >= 1 then
+	return true
     end
     return false
 end
