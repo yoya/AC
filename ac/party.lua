@@ -166,6 +166,26 @@ local function object_assign(obj1, obj2)
     end
 end
 
+-- AC どうしの ipc (io/ipc の "job") で届いた、メンバーのジョブを覚える。
+-- 0x0DD はゾーン移動やパーティの変化の時にしか届かず、リロードした直後は
+-- メンバーのジョブが分からなかった。パーティのメンバーの時だけ覚える
+function M.set_member_job(id, name, main_job, sub_job)
+    if id == nil or not M.is_member_id(id) then
+	return
+    end
+    if M.member_table[id] == nil then
+	M.member_table[id] = create_member_info()
+    end
+    local info = M.member_table[id]
+    info.name = info.name or name
+    info.main_job = main_job
+    info.sub_job = sub_job
+    if info.index == nil then  -- count_member が index を見る
+	local mob = windower.ffxi.get_mob_by_id(id)
+	info.index = mob ~= nil and mob.index or 0
+    end
+end
+
 -- incoming/chunk から呼ばれる
 function M.update_party_member_info(id, info)
     if M.member_table[id] == nil then

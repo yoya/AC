@@ -512,6 +512,7 @@ function tick_serial()
     timed("zone", aczone.tick, player)
     timed("contents", contents.tick, player)
     timed("task", task.tick)
+    io_ipc.publish_job()  -- 自分のジョブを他のキャラに知らせる (60 秒ごと)
     -- 読み込み中に走ったり装備・魔法を出すと、背景が出ないまま操作不能に
     -- なり、POL ごと落ちる事がある。warp_handler_tick は座標の跳びを
     -- 追い続ける必要があるので、この手前までは回す
@@ -1431,8 +1432,9 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    for i = 0, 5 do
 		local member = party["p"..i]
 		if member ~= nil and member.mob ~= nil then
-		    io_chat.printf("  %s 引き受け %.0f 秒", member.name,
-				   role.hold_score(member.mob.id))
+		    local info = ac_party.member_table[member.mob.id]
+		    io_chat.printf("  %s (%s) 引き受け %.0f 秒", member.name,
+				   tostring(info and info.main_job), role.hold_score(member.mob.id))
 		end
 	    end
 	elseif arg1 == 'char' then

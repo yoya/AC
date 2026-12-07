@@ -99,6 +99,27 @@ function M.publish_enemy()
     M.send_all("enemy", index, id)
 end
 
+-- 自分のジョブを他のキャラの AC に知らせる (ac_party.set_member_job)。
+-- ジョブが変わった時と、JOB_RESEND_SEC ごと。tick から呼ぶ
+local JOB_RESEND_SEC = 60
+local published_job = nil
+local published_job_at = 0
+
+function M.publish_job()
+    local player = windower.ffxi.get_player()
+    if player == nil or player.id == nil or player.main_job == nil then
+	return
+    end
+    local job = player.main_job.."/"..tostring(player.sub_job)
+    local now = os.time()
+    if job == published_job and now - published_job_at < JOB_RESEND_SEC then
+	return
+    end
+    published_job = job
+    published_job_at = now
+    M.send_all("job", player.id, player.main_job, player.sub_job or "NON")
+end
+
 function M.receive(message)
     if control.debug then
 	print("io/ipc.receive:", message)
@@ -167,6 +188,8 @@ function M.receive(message)
 	end
     elseif method == 'enemy' then
 	ac_party.set_leader_enemy(source, tonumber(arg1), tonumber(arg2))
+    elseif method == 'job' then
+	ac_party.set_member_job(tonumber(arg1), source, arg2, arg3)
     elseif method == 'party' then
 	M.receive_party(source, arg1, arg2, arg3, arg4, arg5)
     elseif method == 'submit' then
