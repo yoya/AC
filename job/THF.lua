@@ -60,9 +60,9 @@ local RETRY_SEC = 10
 local TA_ALLY_MAX = 4
 -- 味方より、敵からこれだけ遠くに立つ
 local TA_BEHIND = 1.0
--- だまし討ちの盾には、なるべくタンクを選ぶ (敵の正面に居続けるので並びが
--- 崩れにくい)。ジョブは 0x0DD から ac_party.member_table に入っている
-local TANK_JOBS = { PLD = true, RUN = true }
+-- だまし討ちの盾には、なるべくタンク (ac_party.is_tank_job) を選ぶ (敵の
+-- 正面に居続けるので並びが崩れにくい)。ジョブは 0x0DD から
+-- ac_party.member_table に入っている
 
 local last_try_at = nil
 
@@ -90,7 +90,8 @@ local function member_job(member)
 end
 
 -- だまし討ちの盾にする味方 (自分以外、敵から TA_ALLY_MAX 以内)。タンク
--- (TANK_JOBS) がいればその中で敵に一番近い人、いなければ敵に一番近い人。
+-- (ac_party.is_tank_job) がいればその中で敵に一番近い人、いなければ敵に
+-- 一番近い人。
 -- 見つからなければ nil
 local function shield_ally(mob, me)
     local party = windower.ffxi.get_party()
@@ -104,7 +105,7 @@ local function shield_ally(mob, me)
 	if m ~= nil and m.id ~= me.id and member.hpp > 0 then
 	    local d = dist(m, mob)
 	    local job = member_job(member)
-	    local tank = job ~= nil and TANK_JOBS[job] == true
+	    local tank = job ~= nil and ac_party.is_tank_job(job)
 	    if d <= TA_ALLY_MAX and (best == nil or
 		(tank and not best.tank) or
 		(tank == best.tank and d < best.dist)) then
