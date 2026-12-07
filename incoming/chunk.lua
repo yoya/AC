@@ -341,6 +341,8 @@ end
 packet_handler[0x110] = function(packet)
     -- 今週のユニティ共通目標の組 (エミネンス目標の自動設定で使う)
     ac_roe.on_shared_designator(packet["Unity (Shared) designator"])
+    -- 定義のラベルの末尾に空白が入っている ("Unity (Person) designator ")
+    ac_roe.on_person_designator(packet["Unity (Person) designator "])
     local player = windower.ffxi.get_player()
     if player == nil then
 	print("packet_handler[0x110]: player == nil")

@@ -49,6 +49,9 @@ M.ROUTINE = {
     3547,  -- マジックバースト(UC)
     3548,  -- 片手棍ウェポンスキル使用回数(UC)
     3552,  -- HP回復(UC)
+    3562,  -- HP回復(UC)
+    3692,  -- HP回復(UC)
+    3702,  -- HP回復(UC)
     3779,  -- ゴブリンの不思議箱(M)
     3782,  -- チョコボレース(M)
     4082,  -- モンスター討伐数合計(D)
@@ -80,6 +83,10 @@ local group_of = nil          -- 目標 id => { shared = 組 } か { leader = Un
 local unity_id = nil          -- 自分のユニティリーダー (0x061)。分からなければ nil
 local shared_designator = nil -- 今週の共通目標の組 (0x110)。分からなければ nil
 local shared_designator_raw = nil  -- 0〜5 以外の値が来た時の値 (ac roe で表示する)
+-- 0x110 の Unity (Person) designator。リーダー別の目標 (1 人 20 個 = 10 個 x 2 組)
+-- のどちらの組が今週のものかを表すのではないかと見ているが、確かめていない。
+-- 判定には使わず、ac roe で表示するだけ
+local person_designator = nil
 
 local function build_groups()
     group_of = {}
@@ -124,6 +131,10 @@ end
 
 -- 0〜5 (A〜F) 以外の値は「分からない」とする。そのまま使うと、どの組とも
 -- 一致せず共通目標を全部送らなくなる (表示でも string.char が落ちていた)
+function M.on_person_designator(d)
+    person_designator = d
+end
+
 function M.on_shared_designator(d)
     if type(d) == "number" and d >= 0 and d <= 5 then
 	shared_designator = d
@@ -174,7 +185,9 @@ function M.load()
     end
     local p110 = windower.packets.last_incoming(0x110)
     if p110 ~= nil then
-	M.on_shared_designator(packets.parse('incoming', p110)["Unity (Shared) designator"])
+	local p = packets.parse('incoming', p110)
+	M.on_shared_designator(p["Unity (Shared) designator"])
+	M.on_person_designator(p["Unity (Person) designator "])
     end
 end
 
@@ -225,8 +238,9 @@ function M.show()
     elseif shared_designator_raw ~= nil then
 	shared = "? (値 "..tostring(shared_designator_raw)..")"
     end
-    io_chat.infof("エミネンス目標の自動設定: %s ユニティ ID %s 今週の共通 %s",
-		  M.enabled and "on" or "off", tostring(unity_id), shared)
+    io_chat.infof("エミネンス目標の自動設定: %s ユニティ ID %s 今週の共通 %s 個人 %s",
+		  M.enabled and "on" or "off", tostring(unity_id), shared,
+		  tostring(person_designator))
     if active == nil then
 	io_chat.info("  今の目標がまだ分からない (0x111 が届いていない)")
     end
