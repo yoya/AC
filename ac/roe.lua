@@ -146,7 +146,69 @@ end
 
 local active = nil     -- 今の目標 id => 進捗。0x111 が届くまで nil (分からない)
 local complete = {}    -- 達成済みの目標 id => true (0x112)
-local sent = {}        -- 設定を送った目標 id => true。0x112 が届くまで送り直さない
+-- 設定を送った目標 id => 送った時の期間 (period_key)。周期の分からない目標は
+-- true。0x112 が届くか、期間が変わるまで送り直さない
+local sent = {}
+local complete_key = {}  -- 達成済みと分かった時の期間 (ROUTINE の目標だけ)
+
+--
+-- リセットの周期 (すべて日本時間)
+--   (D) デイリー: 毎日 0 時
+--   (M) マンスリー: 毎月 1 日 0 時
+--   (UC) ユニティ: 毎週月曜 0 時
+-- 期間が変わったら、送った / 達成済みの記録を消して、もう一度設定してみる。
+-- 以前は 0x112 が届くまで (次のゾーン移動まで) 送り直さなかった
+--
+local JST_OFFSET_SEC = 9 * 60 * 60
+local cycle_cache = {}
+
+-- 目標のリセットの周期。"D" / "M" / "W" か、分からなければ false
+local function cycle_of(id)
+    if cycle_cache[id] == nil then
+	local res = require 'resources'
+	local o = res.roe_objectives[id]
+	local en = o ~= nil and o.en or ""
+	local c = false
+	if en:sub(-3) == "(D)" then
+	    c = "D"
+	elseif en:sub(-3) == "(M)" then
+	    c = "M"
+	elseif en:sub(-4) == "(UC)" then
+	    c = "W"
+	end
+	cycle_cache[id] = c
+    end
+    return cycle_cache[id]
+end
+
+-- 今の期間を表す文字列。周期が分からなければ nil
+local function period_key(id)
+    local c = cycle_of(id)
+    local jst = os.time() + JST_OFFSET_SEC
+    if c == "D" then
+	return os.date("!%Y-%m-%d", jst)
+    elseif c == "M" then
+	return os.date("!%Y-%m", jst)
+    elseif c == "W" then
+	-- 1970-01-01 は木曜。+3 して 7 で割ると、月曜始まりの週の番号になる
+	return "W"..math.floor((math.floor(jst / 86400) + 3) / 7)
+    end
+    return nil
+end
+
+-- 期間が変わった目標の、送った / 達成済みの記録を消す
+local function expire(id)
+    local key = period_key(id)
+    if key == nil then
+	return
+    end
+    if sent[id] ~= nil and sent[id] ~= key then
+	sent[id] = nil
+    end
+    if complete[id] and complete_key[id] ~= key then
+	complete[id] = nil
+    end
+end
 local last_sent_at = nil
 local full_warned = false
 
@@ -170,6 +232,12 @@ function M.on_log_packet(data)
     end
     -- 達成済みの記録が新しくなったので、反映されなかった目標も送り直してよい
     sent = {}
+    -- 達成済みの目標は、今の期間のうちは送らない
+    for _, id in ipairs(M.ROUTINE) do
+	if complete[id] then
+	    complete_key[id] = period_key(id)
+	end
+    end
 end
 
 -- アドオンのロード時。直前に届いていた 0x111 を読む (0x112 は届くまで分からない)
@@ -212,6 +280,7 @@ function M.tick()
 	count = count + 1
     end
     for _, id in ipairs(M.ROUTINE) do
+	expire(id)
 	if active[id] == nil and not complete[id] and not sent[id] and acceptable(id) then
 	    if count >= MAX_ACTIVE then
 		if not full_warned then
@@ -222,7 +291,7 @@ function M.tick()
 		return
 	    end
 	    packets.inject(packets.new('outgoing', 0x10C, { ['RoE Quest'] = id }))
-	    sent[id] = true
+	    sent[id] = period_key(id) or true
 	    last_sent_at = now
 	    io_chat.infof("エミネンス目標: %s を設定する", name_of(id))
 	    return
