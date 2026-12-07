@@ -98,6 +98,10 @@ local function position_and_attack(name, mob_index, point_of, cmd)
 	local deadline = os.clock() + POSITION_MAX_SEC
 	local arrived = false
 	local point = nil
+	-- 計装: 着けない理由を見る為の値 (debug の時に表示する)
+	local start_me = windower.ffxi.get_mob_by_target("me")
+	local start_dist = nil
+	local last_dist = nil
 	while os.clock() < deadline do
 	    local mob = windower.ffxi.get_mob_by_index(mob_index)
 	    local me = windower.ffxi.get_mob_by_target("me")
@@ -110,7 +114,9 @@ local function position_and_attack(name, mob_index, point_of, cmd)
 	    end
 	    local dx = point.x - me.x
 	    local dy = point.y - me.y
-	    if math.sqrt(dx * dx + dy * dy) < ARRIVE_DIST then
+	    last_dist = math.sqrt(dx * dx + dy * dy)
+	    start_dist = start_dist or last_dist
+	    if last_dist < ARRIVE_DIST then
 		arrived = true
 		break
 	    end
@@ -121,9 +127,13 @@ local function position_and_attack(name, mob_index, point_of, cmd)
 	local mob = windower.ffxi.get_mob_by_index(mob_index)
 	local me = windower.ffxi.get_mob_by_target("me")
 	if control.debug then
-	    io_chat.infof("%s: 目標 (%.1f,%.1f) %s", name,
-			  point and point.x or 0, point and point.y or 0,
-			  arrived and "に着いた" or "に着けないのでやめる")
+	    local player = windower.ffxi.get_player()
+	    local moved = (start_me ~= nil and me ~= nil) and dist(start_me, me) or -1
+	    io_chat.infof("%s: 目標 (%.1f,%.1f) %s 距離 %.1f→%.1f 移動 %.1f ロック %s",
+			  name, point and point.x or 0, point and point.y or 0,
+			  arrived and "に着いた" or "に着けないのでやめる",
+			  start_dist or -1, last_dist or -1, moved,
+			  tostring(player and player.target_locked))
 	end
 	if not arrived or mob == nil or me == nil then
 	    return
