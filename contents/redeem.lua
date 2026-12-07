@@ -12,6 +12,7 @@ local io_chat = require 'io/chat'
 
 local ac_char = require("ac/char")
 local acitem = require 'item'
+local incoming_text = require 'incoming/text'
 
 function M.tick(player)
 end
@@ -109,9 +110,27 @@ function M.incoming_text_handler(text)
 	runner.start_wait("redeem unity", function()
 	    push_keys({1, "right", "down", "enter"}) -- どうする？
 	    push_keys({2, "right", "right", "right", "enter"}) -- 次へ進む
+	    -- 個数を聞かれるか、1 個しか交換できずにすぐ値段を言われるかを見る
+	    local ask_count = incoming_text.watch("いくつ交換するにゃあ")
+	    local price = incoming_text.watch("お代は")
 	    push_keys({2, "right", "down", "down", "enter"}) -- プライズパウダー
+	    local selected_at = os.clock()  -- 選ぶキー操作が終わった時刻
 	    io_chat.info("ユニティポイント交換額", exchange_point)
-	    runner.wait(3)
+	    runner.wait_until(function()
+		return ask_count.arrived or price.arrived
+	    end, 5)
+	    incoming_text.remove_listener(ask_count.idx)
+	    incoming_text.remove_listener(price.idx)
+	    if price.arrived and not ask_count.arrived then
+		-- 1 個しか交換できない時は個数を聞かれず「お代は 10UNI」になる。
+		-- 個数の入力を飛ばして、そのまま 1 個受け取る (はい を選ぶ)
+		io_chat.info("ユニティポイント交換: 1 個だけ交換する")
+		runner.wait(1)
+		push_keys({"enter", "up", "enter"})
+		return
+	    end
+	    -- 個数の入力。今まで選んでから 3 秒待っていたので、それより早くはしない
+	    runner.wait(math.max(0, 3 - (os.clock() - selected_at)))
 	    for c in tostring(exchange_point):gmatch(".") do
 		-- io_chat.print(c)
 		-- push_keys({c}) -- これで数字入力できない。
