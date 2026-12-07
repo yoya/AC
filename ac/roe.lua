@@ -78,6 +78,7 @@ local LEADER_CATEGORIES = {
 local group_of = nil          -- 目標 id => { shared = 組 } か { leader = Unity ID }
 local unity_id = nil          -- 自分のユニティリーダー (0x061)。分からなければ nil
 local shared_designator = nil -- 今週の共通目標の組 (0x110)。分からなければ nil
+local shared_designator_raw = nil  -- 0〜5 以外の値が来た時の値 (ac roe で表示する)
 
 local function build_groups()
     group_of = {}
@@ -120,8 +121,15 @@ function M.on_unity_id(id)
     unity_id = id
 end
 
+-- 0〜5 (A〜F) 以外の値は「分からない」とする。そのまま使うと、どの組とも
+-- 一致せず共通目標を全部送らなくなる (表示でも string.char が落ちていた)
 function M.on_shared_designator(d)
-    shared_designator = d
+    if type(d) == "number" and d >= 0 and d <= 5 then
+	shared_designator = d
+    else
+	shared_designator = nil
+	shared_designator_raw = d
+    end
 end
 
 local active = nil     -- 今の目標 id => 進捗。0x111 が届くまで nil (分からない)
@@ -210,9 +218,14 @@ end
 
 -- ac roe: ROUTINE の目標の状態を表示する
 function M.show()
+    local shared = "?"
+    if shared_designator ~= nil then
+	shared = string.char(65 + shared_designator)
+    elseif shared_designator_raw ~= nil then
+	shared = "? (値 "..tostring(shared_designator_raw)..")"
+    end
     io_chat.infof("エミネンス目標の自動設定: %s ユニティ ID %s 今週の共通 %s",
-		  M.enabled and "on" or "off", tostring(unity_id),
-		  shared_designator ~= nil and string.char(65 + shared_designator) or "?")
+		  M.enabled and "on" or "off", tostring(unity_id), shared)
     if active == nil then
 	io_chat.info("  今の目標がまだ分からない (0x111 が届いていない)")
     end
