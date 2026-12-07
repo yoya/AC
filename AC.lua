@@ -1727,6 +1727,7 @@ windower.register_event('zone change', function(zone, prev_zone)
 	control.auto = false
     end
     ac_move.stop()  -- レーンで動いている移動も止める
+    ac_roe.login()  -- エミネンス目標を読み直して、設定を試みる
     use_silt = false
     use_beads = false
     use_faith = false

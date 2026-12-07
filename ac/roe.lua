@@ -153,6 +153,17 @@ local complete = {}    -- 達成済みの目標 id => true (0x112)
 local sent = {}
 local complete_key = {}  -- 達成済みと分かった時の期間 (ROUTINE の目標だけ)
 
+-- 設定を試みる契機があったか。ログイン (ロード) 時、目標の達成、日付が
+-- 変わった時に立て、送る物が無くなったら下ろす。以前はゾーン移動ごとに
+-- 届く 0x112 で送った記録を消していたので、受領できない目標をエリアを
+-- 越えるたびに送り直して断られていた
+local check = true
+local check_day = nil  -- 日付 (日本時間) が変わったかを見る
+
+local function want_check()
+    check = true
+end
+
 --
 -- リセットの周期 (すべて日本時間)
 --   (D) デイリー: 毎日 0 時
@@ -220,11 +231,23 @@ local full_warned = false
 
 -- 0x111 (今の目標) の生データを読む
 function M.on_active_packet(data)
+    local prev = active
     active = {}
     for i = 1, MAX_ACTIVE do
 	local id, progress = data:unpack('b12b20', 5 + (i - 1) * 4)
 	if id ~= nil and id > 0 then
 	    active[id] = progress
+	end
+    end
+    -- 消えた目標は達成した (か自分で外した) 物。0x112 が次に届くまで達成済み
+    -- が分からないので、今の期間のうちは送らない。枠が空いたので設定を試みる
+    if prev ~= nil then
+	for id in pairs(prev) do
+	    if active[id] == nil then
+		complete[id] = true
+		complete_key[id] = period_key(id)
+		want_check()
+	    end
 	end
     end
 end
@@ -237,8 +260,8 @@ function M.on_log_packet(data)
 	complete[k - 1 + 1024 * order] = (v == 1)
     end
     log_received = true
-    -- 達成済みの記録が新しくなったので、反映されなかった目標も送り直してよい
-    sent = {}
+    -- 送った記録はここでは消さない (ゾーン移動ごとに届くので、消すと断られた
+    -- 目標をエリアを越えるたびに送り直す)。消すのは期間が変わった時だけ
     -- 達成済みの目標は、今の期間のうちは送らない
     for _, id in ipairs(M.ROUTINE) do
 	if complete[id] then
@@ -249,6 +272,7 @@ end
 
 -- アドオンのロード時。直前に届いていた 0x111 を読む (0x112 は届くまで分からない)
 function M.load()
+    want_check()
     local last = windower.packets.last_incoming(0x111)
     if last ~= nil then
 	M.on_active_packet(last)
@@ -264,16 +288,34 @@ function M.load()
     end
 end
 
+-- ログイン時。別のキャラかもしれないので、目標の記録を捨てて読み直す
+function M.login()
+    active = nil
+    complete = {}
+    complete_key = {}
+    sent = {}
+    log_received = false
+    want_check()
+end
+
 local function name_of(id)
     local res = require 'resources'
     local o = res.roe_objectives and res.roe_objectives[id]
     return o ~= nil and o.ja or tostring(id)
 end
 
--- tick から呼ぶ。即時 (sleep しない)。ROUTINE のうち設定されていない目標を
--- ACCEPT_INTERVAL_SEC ごとに 1 つ設定する
+-- tick から呼ぶ。即時 (sleep しない)。設定を試みる契機 (check) があった時
+-- だけ、ROUTINE のうち設定されていない目標を ACCEPT_INTERVAL_SEC ごとに
+-- 1 つ設定する。送る物が無くなったら次の契機まで何もしない
 function M.tick()
-    if not M.enabled or active == nil or not log_received then
+    local day = os.date("!%Y-%m-%d", os.time() + JST_OFFSET_SEC)
+    if check_day ~= day then
+	if check_day ~= nil then
+	    want_check()  -- デイリー / マンスリー / ユニティ (月曜) のリセット
+	end
+	check_day = day
+    end
+    if not check or not M.enabled or active == nil or not log_received then
 	return
     end
     local now = os.clock()
@@ -288,6 +330,7 @@ function M.tick()
 	expire(id)
 	if active[id] == nil and not complete[id] and not sent[id] and acceptable(id) then
 	    if count >= MAX_ACTIVE then
+		check = false
 		if not full_warned then
 		    full_warned = true
 		    io_chat.warnf("エミネンス目標: 枠がいっぱいなので %s を設定しない",
@@ -303,7 +346,16 @@ function M.tick()
 	    return
 	end
     end
+    check = false  -- 送る物は無い
+    full_warned = false
 end
+
+-- 目標を達成した。0x111 が来ないままでも枠が空いた事に気付けるように
+incoming_text.add_listener("を達成しました。", function(text)
+    if text:find("エミネンス・レコード", 1, true) then
+	want_check()
+    end
+end)
 
 -- それでも断られた時は、どの目標かを知らせる (ROUTINE を見直す材料)。
 -- 断られた目標は、次の期間まで (周期の無い物は次の 0x112 まで) 送らない
@@ -327,6 +379,9 @@ function M.show()
 		  M.enabled and "on" or "off", tostring(unity_id), shared)
     if not log_received then
 	io_chat.info("  達成済みの記録 (0x112) がまだ届いていないので設定しない (次のゾーン移動まで)")
+    end
+    if not check then
+	io_chat.info("  次の契機 (ログイン・目標の達成・日付の変わり目) まで設定しない")
     end
     if active == nil then
 	io_chat.info("  今の目標がまだ分からない (0x111 が届いていない)")
