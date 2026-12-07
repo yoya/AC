@@ -11,6 +11,7 @@ local control = require 'control'
 local io_chat = require 'io/chat'
 local ac_ability = require 'ac/ability'
 local keyboard = require 'keyboard'
+local ac_party = require 'ac/party'
 local utils = require 'utils'
 
 local sneak_attack_ws = 'エヴィサレーション'
@@ -59,6 +60,9 @@ local RETRY_SEC = 10
 local TA_ALLY_MAX = 4
 -- 味方より、敵からこれだけ遠くに立つ
 local TA_BEHIND = 1.0
+-- だまし討ちの盾には、なるべくタンクを選ぶ (敵の正面に居続けるので並びが
+-- 崩れにくい)。ジョブは 0x0DD から ac_party.member_table に入っている
+local TANK_JOBS = { PLD = true, RUN = true }
 
 local last_try_at = nil
 
@@ -80,29 +84,35 @@ local function angle_around(mob, p)
     return math.atan2(p.y - mob.y, p.x - mob.x)
 end
 
--- 敵に一番近い味方 (自分以外)。敵から TA_ALLY_MAX 以内にいなければ nil
-local function nearest_ally(mob, me)
+local function member_job(member)
+    local info = member.id ~= nil and ac_party.member_table[member.id] or nil
+    return info ~= nil and info.main_job or nil
+end
+
+-- だまし討ちの盾にする味方 (自分以外、敵から TA_ALLY_MAX 以内)。タンク
+-- (TANK_JOBS) がいればその中で敵に一番近い人、いなければ敵に一番近い人。
+-- 見つからなければ nil
+local function shield_ally(mob, me)
     local party = windower.ffxi.get_party()
     if party == nil then
 	return nil
     end
-    local ally = nil
-    local ally_dist = nil
+    local best = nil
     for i = 1, 5 do
 	local member = party["p"..i]
 	local m = member and member.mob
 	if m ~= nil and m.id ~= me.id and member.hpp > 0 then
 	    local d = dist(m, mob)
-	    if ally == nil or d < ally_dist then
-		ally = m
-		ally_dist = d
+	    local job = member_job(member)
+	    local tank = job ~= nil and TANK_JOBS[job] == true
+	    if d <= TA_ALLY_MAX and (best == nil or
+		(tank and not best.tank) or
+		(tank == best.tank and d < best.dist)) then
+		best = { mob = m, dist = d, tank = tank, job = job }
 	    end
 	end
     end
-    if ally == nil or ally_dist > TA_ALLY_MAX then
-	return nil
-    end
-    return ally, ally_dist
+    return best
 end
 
 -- 不意打ちの目標: 敵の真後ろの角度。敵の向き facing (θ) の前方は
@@ -127,11 +137,12 @@ end
 -- だまし討ちの目標: 敵に一番近い味方と同じ角度で、味方より遠く
 -- (敵 - 味方 - 自分 の並び)。盾にできる味方がいなければ nil
 local function trick_goal(mob, me)
-    local ally, ally_dist = nearest_ally(mob, me)
+    local ally = shield_ally(mob, me)
     if ally == nil then
 	return nil
     end
-    return { angle = angle_around(mob, ally), min_dist = ally_dist + TA_BEHIND }
+    return { angle = angle_around(mob, ally.mob), min_dist = ally.dist + TA_BEHIND,
+	     ally = string.format("%s(%s)", ally.mob.name, tostring(ally.job)) }
 end
 
 -- ロックオンしたまま左右に動いて敵の周りを回り、goal_of(mob, me) の角度に
@@ -223,7 +234,8 @@ local function position_and_attack(name, mob_index, goal_of, cmd, status)
 			  math.deg(start_diff or 0), math.deg(diff or 0),
 			  (mob ~= nil and me ~= nil) and dist(mob, me) or -1,
 			  (goal ~= nil and goal.min_dist ~= nil)
-			      and string.format(" (要 %.1f 以上)", goal.min_dist) or "",
+			      and string.format(" (要 %.1f 以上、盾 %s)", goal.min_dist,
+						goal.ally) or "",
 			  key, tostring(player and player.target_locked))
 	end
 	if arrived then
