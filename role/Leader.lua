@@ -12,6 +12,7 @@ local ac_target = require 'ac/target'
 local acprob = require 'prob'
 local pull = require 'pull'
 local ac_move = require 'ac/move'
+local contents = require 'contents'
 
 local get_mob_position = acmob.get_mob_position
 
@@ -82,7 +83,18 @@ function M.reset_move()
     end
 end
 
+-- レベル上げで、敵を見つけてからタスクを止め始めた時刻 (os.clock)
+local defer_since = nil
+local DEFER_MAX_SEC = 10
+local last_idle_at = nil  -- 前に呼ばれた時刻。戦闘中は呼ばれない
+
 function M.tick_idle(player, me)
+    -- しばらく呼ばれていなければ (戦闘していた)、次の敵では止め直す
+    local now = os.clock()
+    if last_idle_at ~= nil and now - last_idle_at > 3 then
+        defer_since = nil
+    end
+    last_idle_at = now
     local me_pos = {}
     if get_mob_position(me_pos, "me") ~= true then
         -- zone チェンジでよくある
@@ -90,13 +102,28 @@ function M.tick_idle(player, me)
     end
     local mob = search_target(me_pos)
     if mob ~= nil and control.attack then
+        -- レベル上げでは自己強化より先に殴りかかる。task.tick は tick の
+        -- 先頭で回るので、次の tick から交戦するまで (この関数が呼ばれなく
+        -- なって 2 秒後まで) タスクを送らせない。掴めない敵で交戦できない
+        -- まま強化が止まり続けないよう、続けて止めるのは DEFER_MAX_SEC まで
+        if contents.type == contents.Leveling then
+            if defer_since == nil then
+                defer_since = now
+            end
+            if now - defer_since < DEFER_MAX_SEC then
+                task.defer(2)
+            end
+        end
         ac_move.want_stop()
         -- 掴めた時だけ撃つ。掴めていない <t> に /attack on を撃つと、
         -- その時たまたま乗っている味方を殴りに行く。実際に撃つのは末尾
         if not ac_target.want(mob) then
             return
         end
-    elseif pull.base_pos ~= nil then
+    else
+        defer_since = nil
+    end
+    if not (mob ~= nil and control.attack) and pull.base_pos ~= nil then
         -- 敵がいなければ base_pos に戻る
         local dx = pull.base_pos.x - me_pos.x
         local dy = pull.base_pos.y - me_pos.y

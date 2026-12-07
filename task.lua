@@ -434,9 +434,20 @@ function M.hold(sec)
     end
 end
 
+-- sec 秒は次のタスクを送らない。hold と違い busy() は真にしない。
+-- レベル上げのリーダーが敵を見つけた時、自己強化より先に殴りかかるのに使う
+-- (強化を送ると busy() の間 /attack on を送れず、殴り始めが遅れる)
+local defer_until = 0
+function M.defer(sec)
+    local t = os.clock() + sec
+    if t > defer_until then
+	defer_until = t
+    end
+end
+
 M.tick = function()
     local now = os.clock()
-    if now < tick_next_time then
+    if now < tick_next_time or now < defer_until then
 	return
     end
     local level, task = M.get_task(ac_ability.usable)
