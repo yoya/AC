@@ -15,10 +15,17 @@ local utils = require 'utils'
 
 local sneak_attack_ws = 'エヴィサレーション'
 
--- 不意打ち / だまし討ちを WS に乗せるコマンド。位置取りしてから送る
--- (sneak_trick_tick)。以前は確率表に入れていて、TP を見ずに撃っていた
-local SA_COMMAND = 'input /ja 不意打ち <me>; wait 1; input /ws '..sneak_attack_ws..' <t>'
-local TA_COMMAND = 'input /ja だまし討ち <me>; wait 1; input /ws '..sneak_attack_ws..' <t>'
+-- 不意打ち / だまし討ち。位置取りしてから使い、効果 (バフ) が付いたのを
+-- 見てから WS を撃つ (sneak_trick_tick)。以前は「JA; wait 1; WS」の 1 本の
+-- コマンドを確率表に入れていたが、位置取りの後に送ると WS の部分が
+-- 実行されない事が多かった (94 回中 89 回)
+local SA_COMMAND = 'input /ja 不意打ち <me>'
+local TA_COMMAND = 'input /ja だまし討ち <me>'
+local SA_STATUS = 65  -- res/buffs.lua [65] 不意打ち
+local TA_STATUS = 87  -- res/buffs.lua [87] だまし討ち
+local WS_COMMAND = 'input /ws '..sneak_attack_ws..' <t>'
+-- JA を送ってから効果が付くまで待つ上限
+local JA_EFFECT_WAIT_SEC = 2
 
 M.main_job_prob_table = {
     { 10, 300, 'input /ja ぬすむ <t>', 0 },
@@ -121,7 +128,12 @@ end
 -- 確かめていないので)。
 -- レーンの中断不可ジョブで動くので、その間 tick の戦闘処理 (敵へ詰める動き)
 -- とぶつからない
-local function position_and_attack(name, mob_index, goal_of, cmd)
+local function has_buff(status)
+    local p = windower.ffxi.get_player()
+    return p ~= nil and utils.table.contains(p.buffs or {}, status)
+end
+
+local function position_and_attack(name, mob_index, goal_of, cmd, status)
     local player0 = windower.ffxi.get_player()
     local was_locked = player0 ~= nil and player0.target_locked
     local function restore_lock()
@@ -202,8 +214,20 @@ local function position_and_attack(name, mob_index, goal_of, cmd)
 	end
 	if arrived then
 	    command.send(cmd)
-	    -- JA → wait 1 → WS の構えまで待つ。構えで task も止まる
-	    runner.wait(2)
+	    -- 効果が付いたらすぐ WS。通常攻撃が先に当たると効果が消える
+	    local got = runner.wait_until(function() return has_buff(status) end,
+					  JA_EFFECT_WAIT_SEC)
+	    local player = windower.ffxi.get_player()
+	    local tp = player and player.vitals.tp or 0
+	    if got and tp >= 1000 then
+		command.send(WS_COMMAND)
+		runner.wait(1)  -- WS の構えが届くまで。構えで task も止まる
+	    end
+	    if control.debug then
+		io_chat.infof("%s: 効果 %s TP %d %s", name,
+			      got and "付いた" or "付かない", tp,
+			      (got and tp >= 1000) and "→ WS" or "→ WS しない")
+	    end
 	end
 	restore_lock()
     end, {interruptible = false,
@@ -231,10 +255,10 @@ local function sneak_trick_tick(player)
     end
     if ac_ability.usable(SA_COMMAND) then
 	last_try_at = os.clock()
-	position_and_attack("thf sneak", mob.index, sneak_goal, SA_COMMAND)
+	position_and_attack("thf sneak", mob.index, sneak_goal, SA_COMMAND, SA_STATUS)
     elseif ac_ability.usable(TA_COMMAND) and trick_goal(mob, me) ~= nil then
 	last_try_at = os.clock()
-	position_and_attack("thf trick", mob.index, trick_goal, TA_COMMAND)
+	position_and_attack("thf trick", mob.index, trick_goal, TA_COMMAND, TA_STATUS)
     end
 end
 
