@@ -362,6 +362,20 @@ function M.automatic_trust_handler(zone, prev_zone, automatic_trust)
     runner.start_wait("trust", function()
 	runner.wait(3)
 	for i, f in pairs(automatic_trust) do
+	    -- 6 人そろっていると唱えても失敗して 7 秒無駄になる (issue #4)。
+	    -- 呼んだフェイスで埋まる事もあるので 1 体ごとに数える。
+	    -- 別エリアのメンバーも枠を使うので、mob の有無は見ない
+	    local party = windower.ffxi.get_party()
+	    local count = 0
+	    for j = 0, 5 do
+		if party ~= nil and party["p"..j] ~= nil then
+		    count = count + 1
+		end
+	    end
+	    if count >= 6 then
+		io_chat.print("automatic_trust: パーティが 6 人なので呼ばない")
+		break
+	    end
 	    io_chat.print("automatic_trust:".. f)
 	    local c = string.format('input /ma %s <me>', f)
 	    command.send(c)
