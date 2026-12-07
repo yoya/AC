@@ -501,8 +501,15 @@ function M.warp_handler(zone, pos, prev_pos, dist)
     end
     local automatic_routes = zone_object.automatic_routes
     if automatic_routes ~= nil then
-	-- 同じゾーン内のワープでは 0x011 が飛ばないので待てない
-	M.automatic_routes_handler(zone, zone, false, automatic_routes, false)
+	-- 同じゾーン内のワープでは 0x011 が飛ばないので待てない。
+	-- 判定の前に 10 秒待つので、tick (warp_handler_tick) から直接呼ぶと
+	-- その間 tick が止まる。ゾーン移動側と同じく tick の外で動かす
+	coroutine.schedule(function()
+	    runner.run_protected("warp_route", function()
+		M.automatic_routes_handler(zone, zone, false, automatic_routes,
+					   false)
+	    end)
+	end, 0)
     end
 end
 
