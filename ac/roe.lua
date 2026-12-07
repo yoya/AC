@@ -10,6 +10,7 @@ local M = {}
 -- packets は pack も読み込む。data:unpack の b12b20 などの書式はそれで使える
 local packets = require 'packets'
 local io_chat = require 'io/chat'
+local incoming_text = require 'incoming/text'
 
 -- 自動で設定する目標。res/roe_objectives.lua の id。上から順に設定するので、
 -- 枠 (MAX_ACTIVE) が埋まったら残りは設定されない。順番が優先順位になる。
@@ -83,10 +84,6 @@ local group_of = nil          -- 目標 id => { shared = 組 } か { leader = Un
 local unity_id = nil          -- 自分のユニティリーダー (0x061)。分からなければ nil
 local shared_designator = nil -- 今週の共通目標の組 (0x110)。分からなければ nil
 local shared_designator_raw = nil  -- 0〜5 以外の値が来た時の値 (ac roe で表示する)
--- 0x110 の Unity (Person) designator。リーダー別の目標 (1 人 20 個 = 10 個 x 2 組)
--- のどちらの組が今週のものかを表すのではないかと見ているが、確かめていない。
--- 判定には使わず、ac roe で表示するだけ
-local person_designator = nil
 
 local function build_groups()
     group_of = {}
@@ -106,8 +103,9 @@ local function build_groups()
     end
 end
 
--- 今受領できるか。受領できないと分かっている時は false と理由。
--- 組やリーダーがまだ分からない時は受領できる側に倒す (送ってみる)
+-- 今受領できるか。受領できない、または分からない時は false と理由。
+-- 通常のクライアントは受領できる目標しか送らないので、分からない時は送らない
+-- (受領できない目標の 0x10C をサーバに送らない為)
 local function acceptable(id)
     if group_of == nil then
 	build_groups()
@@ -116,11 +114,19 @@ local function acceptable(id)
     if g == nil then
 	return true
     end
-    if g.shared ~= nil and shared_designator ~= nil and g.shared ~= shared_designator then
-	return false, "今週の共通目標ではない"
+    if g.shared ~= nil then
+	if shared_designator == nil then
+	    return false, "今週の共通の組が分からない"
+	elseif g.shared ~= shared_designator then
+	    return false, "今週の共通目標ではない"
+	end
     end
-    if g.leader ~= nil and unity_id ~= nil and g.leader ~= unity_id then
-	return false, "別のユニティの目標"
+    if g.leader ~= nil then
+	if unity_id == nil then
+	    return false, "所属ユニティが分からない"
+	elseif g.leader ~= unity_id then
+	    return false, "別のユニティの目標"
+	end
     end
     return true
 end
@@ -131,10 +137,6 @@ end
 
 -- 0〜5 (A〜F) 以外の値は「分からない」とする。そのまま使うと、どの組とも
 -- 一致せず共通目標を全部送らなくなる (表示でも string.char が落ちていた)
-function M.on_person_designator(d)
-    person_designator = d
-end
-
 function M.on_shared_designator(d)
     if type(d) == "number" and d >= 0 and d <= 5 then
 	shared_designator = d
@@ -210,6 +212,10 @@ local function expire(id)
     end
 end
 local last_sent_at = nil
+local last_sent_id = nil
+-- 達成済みの記録 (0x112) を受け取ったか。受け取るまでは達成済みが分からない
+-- ので何も送らない (ロード直後は次のゾーン移動まで)
+local log_received = false
 local full_warned = false
 
 -- 0x111 (今の目標) の生データを読む
@@ -230,6 +236,7 @@ function M.on_log_packet(data)
     for k, v in ipairs(bits) do
 	complete[k - 1 + 1024 * order] = (v == 1)
     end
+    log_received = true
     -- 達成済みの記録が新しくなったので、反映されなかった目標も送り直してよい
     sent = {}
     -- 達成済みの目標は、今の期間のうちは送らない
@@ -253,9 +260,7 @@ function M.load()
     end
     local p110 = windower.packets.last_incoming(0x110)
     if p110 ~= nil then
-	local p = packets.parse('incoming', p110)
-	M.on_shared_designator(p["Unity (Shared) designator"])
-	M.on_person_designator(p["Unity (Person) designator "])
+	M.on_shared_designator(packets.parse('incoming', p110)["Unity (Shared) designator"])
     end
 end
 
@@ -268,7 +273,7 @@ end
 -- tick から呼ぶ。即時 (sleep しない)。ROUTINE のうち設定されていない目標を
 -- ACCEPT_INTERVAL_SEC ごとに 1 つ設定する
 function M.tick()
-    if not M.enabled or active == nil then
+    if not M.enabled or active == nil or not log_received then
 	return
     end
     local now = os.clock()
@@ -293,11 +298,22 @@ function M.tick()
 	    packets.inject(packets.new('outgoing', 0x10C, { ['RoE Quest'] = id }))
 	    sent[id] = period_key(id) or true
 	    last_sent_at = now
+	    last_sent_id = id
 	    io_chat.infof("エミネンス目標: %s を設定する", name_of(id))
 	    return
 	end
     end
 end
+
+-- それでも断られた時は、どの目標かを知らせる (ROUTINE を見直す材料)。
+-- 断られた目標は、次の期間まで (周期の無い物は次の 0x112 まで) 送らない
+incoming_text.add_listener("現在、この目標を受領することはできません", function()
+    if last_sent_id ~= nil and last_sent_at ~= nil and os.clock() - last_sent_at < 5 then
+	io_chat.warnf("エミネンス目標: %s (%d) は受領できなかった",
+		      name_of(last_sent_id), last_sent_id)
+	last_sent_id = nil
+    end
+end)
 
 -- ac roe: ROUTINE の目標の状態を表示する
 function M.show()
@@ -307,9 +323,11 @@ function M.show()
     elseif shared_designator_raw ~= nil then
 	shared = "? (値 "..tostring(shared_designator_raw)..")"
     end
-    io_chat.infof("エミネンス目標の自動設定: %s ユニティ ID %s 今週の共通 %s 個人 %s",
-		  M.enabled and "on" or "off", tostring(unity_id), shared,
-		  tostring(person_designator))
+    io_chat.infof("エミネンス目標の自動設定: %s ユニティ ID %s 今週の共通 %s",
+		  M.enabled and "on" or "off", tostring(unity_id), shared)
+    if not log_received then
+	io_chat.info("  達成済みの記録 (0x112) がまだ届いていないので設定しない (次のゾーン移動まで)")
+    end
     if active == nil then
 	io_chat.info("  今の目標がまだ分からない (0x111 が届いていない)")
     end
