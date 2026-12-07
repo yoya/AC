@@ -1483,7 +1483,12 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	if arg1 == 'on' or arg1 == 'off' then
 	    ac_roe.enabled = (arg1 == 'on')
 	end
-	ac_roe.show()
+	-- エラーをチャット (ログ) に出す。コンソールだけだと原因が追えない。
+	-- show は待たないので pcall で包める
+	local ok, err = pcall(ac_roe.show)
+	if not ok then
+	    io_chat.errorf("ac roe: %s", tostring(err))
+	end
     elseif subcommand == 'runner' then
 	cmd_runner(arg1, arg2)
     elseif subcommand == 'task' and arg1 == 'stat' then
