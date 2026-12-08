@@ -401,7 +401,7 @@ local target_bt = function(leader, me_pos, why)
     -- 倒した直後はリーダーがまだ交戦中のまま、配られる敵は無く <bt> は死体
     -- になる。この時に合わせ直しても必ず空振りしていた (計装で 5/5)。
     -- 掴めない時の合わせ直しは <bt> が死体でも次の敵を掴めていたので除く
-    if why == "探索失敗" and le == nil and
+    if why == "探索失敗" and (le == nil or not acmob.is_mob_attackable(le)) and
         (bt == nil or not acmob.is_mob_attackable(bt)) then
         return nil
     end
@@ -527,7 +527,11 @@ function M.tick_idle(player, me)
         local reason = attack_enemy(enemy, player.item_level)
         -- 見つけた敵に撃っても交戦にならない (掴めない等) 時は、クライアントの
         -- <bt> でタゲを合わせ直して撃つ。IL待機はわざと待っているので除く
-        if count_stuck(enemy) >= STUCK_RETRY_BT and reason ~= "IL待機" then
+        -- /attack を送って交戦の成立を待っている間 (3 秒) は合わせ直さない。
+        -- 以前は待ち中の 2 tick 目から毎 tick 合わせ直し (計装で 1 体あたり
+        -- 約 2.7 回、0.3 秒ずつ)、その後の /attack も再送の間隔で送られなかった
+        if count_stuck(enemy) >= STUCK_RETRY_BT and reason ~= "IL待機" and
+            not ac_target.attack_pending(enemy) then
             local bt = target_bt(leader, me_pos, "掴めない")
             if bt ~= nil then
                 ac_target.send_attack('input /attack <t>', bt)

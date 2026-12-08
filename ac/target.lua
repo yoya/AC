@@ -112,6 +112,15 @@ function M.send_attack(c, mob)
     return true
 end
 
+-- send_attack が今 mob に送らない (詠唱中か、送って間もなく交戦の成立待ち) か
+function M.attack_pending(mob)
+    if task.busy() then
+	return true
+    end
+    return mob ~= nil and last_attack.index == mob.index and
+	os.clock() - last_attack.t < ATTACK_RESEND_SEC
+end
+
 function M.clear()
     fail_count = 0
 end
