@@ -374,18 +374,6 @@ end
 
 -- 上の探し方で見つからないのに、すぐ近くでリーダーが戦っている時の最後の手。
 -- クライアントの <bt> に任せてタゲを合わせ、掴めた <t> を交戦相手にする
--- 計装: 何で呼ばれ、その時リーダーの敵と <bt> がどうだったかを 1 行で出す。
--- 4 時間で 560〜1040 回呼ばれていて (0.3 秒ずつ tick が止まる)、倒した直後
--- の空振りが多いのではと見ているが、成功した /target はログに残らず確かめ
--- られなかった (issue なし。原因が分かったら外す)
-local function mob_str(mob)
-    if mob == nil then
-        return "nil"
-    end
-    return string.format("%s(hpp=%s st=%s atk=%s)", mob.name, tostring(mob.hpp),
-                         tostring(mob.status), tostring(acmob.is_mob_attackable(mob)))
-end
-
 local target_bt = function(leader, me_pos, why)
     if leader.status ~= pstatus.ENGAGED then
         return nil
@@ -408,10 +396,7 @@ local target_bt = function(leader, me_pos, why)
     command.send('input /target <bt>')
     runner.wait(0.3)  -- <t> に反映されるまで待つ
     local mob = windower.ffxi.get_mob_by_target("t")
-    local ok = mob ~= nil and acmob.is_mob_attackable(mob)
-    io_chat.printf("target_bt[%s]: %s leader_enemy=%s bt=%s => t=%s",
-                   why, ok and "成功" or "失敗", mob_str(le), mob_str(bt), mob_str(mob))
-    if not ok then
+    if mob == nil or not acmob.is_mob_attackable(mob) then
         return nil
     end
     return mob
