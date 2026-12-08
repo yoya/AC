@@ -374,7 +374,19 @@ end
 
 -- 上の探し方で見つからないのに、すぐ近くでリーダーが戦っている時の最後の手。
 -- クライアントの <bt> に任せてタゲを合わせ、掴めた <t> を交戦相手にする
-local target_bt = function(leader, me_pos)
+-- 計装: 何で呼ばれ、その時リーダーの敵と <bt> がどうだったかを 1 行で出す。
+-- 4 時間で 560〜1040 回呼ばれていて (0.3 秒ずつ tick が止まる)、倒した直後
+-- の空振りが多いのではと見ているが、成功した /target はログに残らず確かめ
+-- られなかった (issue なし。原因が分かったら外す)
+local function mob_str(mob)
+    if mob == nil then
+        return "nil"
+    end
+    return string.format("%s(hpp=%s st=%s atk=%s)", mob.name, tostring(mob.hpp),
+                         tostring(mob.status), tostring(acmob.is_mob_attackable(mob)))
+end
+
+local target_bt = function(leader, me_pos, why)
     if leader.status ~= pstatus.ENGAGED then
         return nil
     end
@@ -383,10 +395,16 @@ local target_bt = function(leader, me_pos)
     if math.sqrt(dx*dx + dy*dy) > JOIN_BATTLE_RANGE then
         return nil
     end
+    local index = ac_party.get_leader_enemy()
+    local le = index ~= nil and windower.ffxi.get_mob_by_index(index) or nil
+    local bt = windower.ffxi.get_mob_by_target("bt")
     command.send('input /target <bt>')
     runner.wait(0.3)  -- <t> に反映されるまで待つ
     local mob = windower.ffxi.get_mob_by_target("t")
-    if mob == nil or not acmob.is_mob_attackable(mob) then
+    local ok = mob ~= nil and acmob.is_mob_attackable(mob)
+    io_chat.printf("target_bt[%s]: %s leader_enemy=%s bt=%s => t=%s",
+                   why, ok and "成功" or "失敗", mob_str(le), mob_str(bt), mob_str(mob))
+    if not ok then
         return nil
     end
     return mob
@@ -482,7 +500,7 @@ function M.tick_idle(player, me)
     end
     local enemy = nil
     if joinable and control.attack then
-        enemy = search_enemy(leader, me_pos) or target_bt(leader, me_pos)
+        enemy = search_enemy(leader, me_pos) or target_bt(leader, me_pos, "探索失敗")
     end
     if enemy ~= nil then
         -- 交戦相手が決まったら移動は敵基準にする。リーダーと敵の両方を
@@ -503,7 +521,7 @@ function M.tick_idle(player, me)
         -- 見つけた敵に撃っても交戦にならない (掴めない等) 時は、クライアントの
         -- <bt> でタゲを合わせ直して撃つ。IL待機はわざと待っているので除く
         if count_stuck(enemy) >= STUCK_RETRY_BT and reason ~= "IL待機" then
-            local bt = target_bt(leader, me_pos)
+            local bt = target_bt(leader, me_pos, "掴めない")
             if bt ~= nil then
                 ac_target.send_attack('input /attack <t>', bt)
                 task.reset_by_fight()
