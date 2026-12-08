@@ -14,7 +14,8 @@ local incoming_text = require 'incoming/text'
 
 -- 自動で設定する目標。res/roe_objectives.lua の id。上から順に設定するので、
 -- 枠 (MAX_ACTIVE) が埋まったら残りは設定されない。順番が優先順位になる。
--- roe アドオンの data/settings.xml の routine プロファイルから写した (38 個)
+-- roe アドオンの data/settings.xml の routine プロファイルから写した (38 個)。
+-- HP回復はリーダー別に全員分 (3492〜3702) を入れた。所属ユニティの物だけ送る
 M.ROUTINE = {
     3000,  -- ユニティチャットで発言するA(UC)
     3001,  -- ユニティメンバーとパーティを組むA(UC)
@@ -51,6 +52,18 @@ M.ROUTINE = {
     3548,  -- 片手棍ウェポンスキル使用回数(UC)
     3552,  -- HP回復(UC)
     3562,  -- HP回復(UC)
+    3572,  -- HP回復(UC)
+    3582,  -- HP回復(UC)
+    3592,  -- HP回復(UC)
+    3602,  -- HP回復(UC)
+    3612,  -- HP回復(UC)
+    3622,  -- HP回復(UC)
+    3632,  -- HP回復(UC)
+    3642,  -- HP回復(UC)
+    3652,  -- HP回復(UC)
+    3662,  -- HP回復(UC)
+    3672,  -- HP回復(UC)
+    3682,  -- HP回復(UC)
     3692,  -- HP回復(UC)
     3702,  -- HP回復(UC)
     3779,  -- ゴブリンの不思議箱(M)
