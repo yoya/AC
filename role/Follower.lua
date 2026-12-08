@@ -398,6 +398,13 @@ local target_bt = function(leader, me_pos, why)
     local index = ac_party.get_leader_enemy()
     local le = index ~= nil and windower.ffxi.get_mob_by_index(index) or nil
     local bt = windower.ffxi.get_mob_by_target("bt")
+    -- 倒した直後はリーダーがまだ交戦中のまま、配られる敵は無く <bt> は死体
+    -- になる。この時に合わせ直しても必ず空振りしていた (計装で 5/5)。
+    -- 掴めない時の合わせ直しは <bt> が死体でも次の敵を掴めていたので除く
+    if why == "探索失敗" and le == nil and
+        (bt == nil or not acmob.is_mob_attackable(bt)) then
+        return nil
+    end
     command.send('input /target <bt>')
     runner.wait(0.3)  -- <t> に反映されるまで待つ
     local mob = windower.ffxi.get_mob_by_target("t")
