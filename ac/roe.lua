@@ -94,6 +94,8 @@ local LEADER_CATEGORIES = {
     [125]=1, [126]=2, [127]=3, [128]=4, [129]=5, [130]=6, [131]=7, [132]=8, [133]=9,
     [136]=10, [137]=11,
 }
+local char_state = nil       -- 今のキャラの記録 (switch_char)
+local switch_char            -- 下で定義する (パケットを読む前に呼ぶ)
 local group_of = nil          -- 目標 id => { shared = 組 } か { leader = Unity ID }
 local unity_id = nil          -- 自分のユニティリーダー (0x061)。分からなければ nil
 local shared_designator = nil -- 今週の共通目標の組 (0x110)。分からなければ nil
@@ -146,7 +148,11 @@ local function acceptable(id)
 end
 
 function M.on_unity_id(id)
+    switch_char()
     unity_id = id
+    if char_state ~= nil then
+	char_state.unity_id = id
+    end
 end
 
 -- 0〜5 (A〜F) 以外の値は「分からない」とする。そのまま使うと、どの組とも
@@ -245,6 +251,7 @@ local full_warned = false
 
 -- 0x111 (今の目標) の生データを読む
 function M.on_active_packet(data)
+    switch_char()
     local prev = active
     active = {}
     for i = 1, MAX_ACTIVE do
@@ -268,6 +275,7 @@ end
 
 -- 0x112 (達成済みの目標のビット列。4 回に分けて 1024 個ずつ届く) の生データを読む
 function M.on_log_packet(data)
+    switch_char()
     local order = data:unpack('H', 133)
     local bits = { data:unpack(string.rep('b1', 1024), 4) }
     for k, v in ipairs(bits) do
@@ -286,6 +294,7 @@ end
 
 -- アドオンのロード時。直前に届いていた 0x111 を読む (0x112 は届くまで分からない)
 function M.load()
+    switch_char()
     want_check()
     local last = windower.packets.last_incoming(0x111)
     if last ~= nil then
@@ -302,16 +311,40 @@ function M.load()
     end
 end
 
--- ログイン時。別のキャラかもしれないので、目標の記録を捨てて読み直す
-function M.login()
+-- 送った / 達成済みの記録と所属ユニティは、キャラごとに持つ (キャラ名 =>
+-- 記録)。切り替えて戻った時に、断られた目標をまた送り直さないように。
+-- 保存はしないので、アドオンのロードをまたいでは残らない
+local char_states = {}
+
+-- 今のキャラの記録に切り替える。ログインの前後にパケットが届く順は
+-- 分からないので、パケットを読む前と tick でも確かめる
+switch_char = function()
+    local player = windower.ffxi.get_player()
+    if player == nil or player.name == nil then
+	return
+    end
+    local st = char_states[player.name]
+    if st == char_state and st ~= nil then
+	return
+    end
+    if st == nil then
+	st = { complete = {}, complete_key = {}, sent = {}, unity_id = nil }
+	char_states[player.name] = st
+    end
+    char_state = st
+    complete = st.complete
+    complete_key = st.complete_key
+    sent = st.sent
+    unity_id = st.unity_id
+    -- 今の目標と達成済みは、このキャラのパケットが届くまで分からない
     active = nil
-    complete = {}
-    complete_key = {}
-    sent = {}
     log_received = false
-    -- 所属ユニティはキャラごと。前のキャラのまま判定しないよう、0x061 が
-    -- 届くまで分からない事にする (今週の共通の組は全員同じなので残す)
-    unity_id = nil
+    want_check()
+end
+
+-- ログイン時。そのキャラの記録に切り替えて、設定を試みる
+function M.login()
+    switch_char()
     want_check()
 end
 
@@ -325,6 +358,7 @@ end
 -- だけ、ROUTINE のうち設定されていない目標を ACCEPT_INTERVAL_SEC ごとに
 -- 1 つ設定する。送る物が無くなったら次の契機まで何もしない
 function M.tick()
+    switch_char()
     local day = os.date("!%Y-%m-%d", os.time() + JST_OFFSET_SEC)
     if check_day ~= day then
 	if check_day ~= nil then
