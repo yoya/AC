@@ -1,8 +1,6 @@
 #! /usr/bin/lua
 
-package.path = package.path .. ";/home/yoya/git/Windower/Resources/resources_data/?.lua"
-
-local roe_obj, keys = require 'roe_objectives'
+local roe_obj, keys = require 'res/roe_objectives'
 local roe_table = {}
 for i, r in pairs(roe_obj) do
     table.insert(roe_table, r)
