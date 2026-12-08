@@ -100,6 +100,7 @@ local group_of = nil          -- 目標 id => { shared = 組 } か { leader = Un
 local unity_id = nil          -- 自分のユニティリーダー (0x061)。分からなければ nil
 local shared_designator = nil -- 今週の共通目標の組 (0x110)。分からなければ nil
 local shared_designator_raw = nil  -- 0〜5 以外の値が来た時の値 (ac roe で表示する)
+local current_shared         -- 今週の組と、推測したか。下で定義する (active を見る)
 
 local function build_groups()
     group_of = {}
@@ -131,9 +132,10 @@ local function acceptable(id)
 	return true
     end
     if g.shared ~= nil then
-	if shared_designator == nil then
+	local shared = current_shared()
+	if shared == nil then
 	    return false, "今週の共通の組が分からない"
-	elseif g.shared ~= shared_designator then
+	elseif g.shared ~= shared then
 	    return false, "今週の共通目標ではない"
 	end
     end
@@ -168,6 +170,28 @@ end
 
 local active = nil     -- 今の目標 id => 進捗。0x111 が届くまで nil (分からない)
 local complete = {}    -- 達成済みの目標 id => true (0x112)
+
+-- 今週の共通目標の組 (0〜5) と、目標から推測したか。0x110 で分からない時は、
+-- 今入っている共通目標 (例: ユニティチャットで発言するF) の組を今週の組と
+-- みなす。共通目標は今週の組の物しか受領できないので、入っていればその組
+current_shared = function()
+    if shared_designator ~= nil then
+	return shared_designator, false
+    end
+    if active == nil then
+	return nil
+    end
+    if group_of == nil then
+	build_groups()
+    end
+    for id in pairs(active) do
+	local g = group_of[id]
+	if g ~= nil and g.shared ~= nil then
+	    return g.shared, true
+	end
+    end
+    return nil
+end
 -- 設定を送った目標 id => 送った時の期間 (period_key)。周期の分からない目標は
 -- true。0x112 が届くか、期間が変わるまで送り直さない
 local sent = {}
@@ -421,8 +445,9 @@ end)
 -- ac roe: ROUTINE の目標の状態を表示する
 function M.show()
     local shared = "?"
-    if shared_designator ~= nil then
-	shared = string.char(65 + shared_designator)
+    local cur, guessed = current_shared()
+    if cur ~= nil then
+	shared = string.char(65 + cur)..(guessed and " (今の目標から推測)" or "")
     elseif shared_designator_raw ~= nil then
 	shared = "? (値 "..tostring(shared_designator_raw)..")"
     end
