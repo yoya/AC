@@ -171,26 +171,21 @@ end
 local active = nil     -- 今の目標 id => 進捗。0x111 が届くまで nil (分からない)
 local complete = {}    -- 達成済みの目標 id => true (0x112)
 
--- 今週の共通目標の組 (0〜5) と、目標から推測したか。0x110 で分からない時は、
--- 今入っている共通目標 (例: ユニティチャットで発言するF) の組を今週の組と
--- みなす。共通目標は今週の組の物しか受領できないので、入っていればその組
+-- 今日の共通目標の組 (0〜5) と、日付から計算したか。共通目標の組は日ごとに
+-- A→B→…→F→A と 1 つずつ進む (6 日周期)。ログで確かめた: 2026-10-01 が D、
+-- 10-05〜09 が B〜F、10-12〜16 が C〜F,A、12-08 が F。
+-- 0x110 で分からない時は日付から計算する。以前は今入っている共通目標から
+-- 推測していたが、受領した目標は週のリセットまで残るので、何日分かの組が
+-- 混ざっていて当てにならない
+local JST_OFFSET_SEC = 9 * 60 * 60  -- 日本時間
+local SHARED_BASE_DAY = 20727  -- 2026-10-01 (日本時間) の 1970-01-01 からの日数
+local SHARED_BASE = 3          -- その日の組 (D)
 current_shared = function()
     if shared_designator ~= nil then
 	return shared_designator, false
     end
-    if active == nil then
-	return nil
-    end
-    if group_of == nil then
-	build_groups()
-    end
-    for id in pairs(active) do
-	local g = group_of[id]
-	if g ~= nil and g.shared ~= nil then
-	    return g.shared, true
-	end
-    end
-    return nil
+    local day = math.floor((os.time() + JST_OFFSET_SEC) / 86400)
+    return (SHARED_BASE + day - SHARED_BASE_DAY) % 6, true
 end
 -- 設定を送った目標 id => 送った時の期間 (period_key)。周期の分からない目標は
 -- true。0x112 が届くか、期間が変わるまで送り直さない
@@ -216,7 +211,6 @@ end
 -- 期間が変わったら、送った / 達成済みの記録を消して、もう一度設定してみる。
 -- 以前は 0x112 が届くまで (次のゾーン移動まで) 送り直さなかった
 --
-local JST_OFFSET_SEC = 9 * 60 * 60
 local cycle_cache = {}
 
 -- 目標のリセットの周期。"D" / "M" / "W" か、分からなければ false
@@ -254,12 +248,26 @@ local function period_key(id)
 end
 
 -- 期間が変わった目標の、送った / 達成済みの記録を消す
+-- 送った記録の期間。共通目標は組が日ごとに変わるので、断られた物も翌日に
+-- 当番が来たら送れるよう、送った記録は日ごとに消す (達成済みは週のまま)
+local function sent_key(id)
+    if group_of == nil then
+	build_groups()
+    end
+    local g = group_of[id]
+    if g ~= nil and g.shared ~= nil then
+	return os.date("!%Y-%m-%d", os.time() + JST_OFFSET_SEC)
+    end
+    return period_key(id)
+end
+
 local function expire(id)
     local key = period_key(id)
     if key == nil then
 	return
     end
-    if sent[id] ~= nil and sent[id] ~= key then
+    local skey = sent_key(id)
+    if sent[id] ~= nil and sent[id] ~= skey then
 	sent[id] = nil
     end
     if complete[id] and complete_key[id] ~= key then
@@ -414,7 +422,7 @@ function M.tick()
 		return
 	    end
 	    packets.inject(packets.new('outgoing', 0x10C, { ['RoE Quest'] = id }))
-	    sent[id] = period_key(id) or true
+	    sent[id] = sent_key(id) or true
 	    last_sent_at = now
 	    last_sent_id = id
 	    io_chat.infof("エミネンス目標: %s を設定する", name_of(id))
@@ -447,7 +455,7 @@ function M.show()
     local shared = "?"
     local cur, guessed = current_shared()
     if cur ~= nil then
-	shared = string.char(65 + cur)..(guessed and " (今の目標から推測)" or "")
+	shared = string.char(65 + cur)..(guessed and " (日付から計算)" or "")
     elseif shared_designator_raw ~= nil then
 	shared = "? (値 "..tostring(shared_designator_raw)..")"
     end
