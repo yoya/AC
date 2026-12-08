@@ -309,6 +309,9 @@ function M.login()
     complete_key = {}
     sent = {}
     log_received = false
+    -- 所属ユニティはキャラごと。前のキャラのまま判定しないよう、0x061 が
+    -- 届くまで分からない事にする (今週の共通の組は全員同じなので残す)
+    unity_id = nil
     want_check()
 end
 
