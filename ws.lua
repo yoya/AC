@@ -148,24 +148,26 @@ M.get_any_weapon_skill = function()
     return nil
 end
 
+-- WS を送ったら true。送らなかった (TP 不足・遠い等) 時は false を返し、
+-- task はその duration (3 秒) を待たずに次へ進む
 M.exec = function()
     if M.weaponskill == nil then
-        return
+        return false
     end        
     local mob = windower.ffxi.get_mob_by_target("t")
     if mob == nil then
-        return
+        return false
     end
     -- mob.distance は距離の2乗なので sqrt する (ac/pos.lua の distance と同じ)
     -- model_size は敵の半径。近接の間合いに少し余裕を持たせる
     if math.sqrt(mob.distance) > mob.model_size + 5 then
-        return
+        return false
     end
     local player = windower.ffxi.get_player()
     -- 積んでから実行までの間に、前の WS で TP を使い切っていることがある。
     -- 古い要求のまま撃つと「TPが不足」「技は使えなかった」になる
     if player == nil or player.vitals.tp < 1000 then
-        return
+        return false
     end
 --    print(player.vitals.tp)
 --    if mob.hpp < math.random(30, 33) and -- 醴泉島かえる
@@ -173,7 +175,7 @@ M.exec = function()
     --[[
     if mob.hpp < math.random(2,3) and -- ウォーAPEXかえる
         player.vitals.tp < 3000 then
-        return
+        return false
 	end
     ]]
     local wsname = M.weaponskill_table[M.weaponskill]
@@ -185,6 +187,7 @@ M.exec = function()
     command.send('input /ws ' .. wsname .. ' ' .. target)
     -- 次の魔法まで 3 秒空ける。これは task の duration が守る
     -- (battle/melee の tick_request_ws)。ここで寝ると戦闘の判断も止まる
+    return true
 end
 
 M.init = function()

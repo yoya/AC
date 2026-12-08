@@ -465,6 +465,7 @@ M.tick = function()
 	io_chat.printf("[%s]task.command: %s (duration %s)", os.date("%X"), c,
 		       tostring(task.duration))
     end
+    local sent = true  -- false なら何も送っていないので duration を待たない
     local o = string.find(c, '//')  -- 頭が // のコマンドは特別扱い
     if o == nil or o > 1 then
 	command.send(c)
@@ -484,13 +485,17 @@ M.tick = function()
 	    -- print("//record char")
 	    ac_record.record_char()
 	elseif string.find(c, '//ws exec') == 1 then
-	    ws.exec()
+	    -- WS を撃った直後に 3 秒周期の要求がもう一度来て、TP 不足で何も
+	    -- しない事が 4 割あった。その時も 3 秒待つと挑発や JA が遅れる
+	    sent = ws.exec()
 	else
 	    local io_chat = require('io/chat')
 	    io_chat.warnf("task: unknown // command: %s", c)
 	end
     end
-    tick_next_time = now + task.duration
+    if sent then
+	tick_next_time = now + task.duration
+    end
     -- print("tick_next_time", tick_next_time, task.duration, c)
 end
 
