@@ -1716,16 +1716,15 @@ windower.register_event('status change', function(new, old)
     acstatus.status_change_handler(new, old)
 end)
 
---- ゾーンが変わったらリーダーだけ停止する
+--- ゾーンが変わったら停止する。以前はリーダーだけで、メンバーは auto の
+--- まま残り、リーダーを待たずに敵を探したり戦ったりしていた
 windower.register_event('zone change', function(zone, prev_zone)
     zonein.notify_change()
     ac_record.record_char()
     ac_record.record_spells()
     ac_stat.init()
     task.init()
-    if iam_leader() then
-	control.auto = false
-    end
+    control.auto = false
     ac_move.stop()  -- レーンで動いている移動も止める
     ac_roe.login()  -- エミネンス目標を読み直して、設定を試みる
     use_silt = false
