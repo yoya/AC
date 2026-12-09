@@ -115,15 +115,12 @@ local function skip_by_zone_from(t, prev_zone)
     return has_positive and not matched
 end
 
--- item: そのアイテムを持っている時だけ有効。配列ならどれか1つ持っていれば良い。
--- 探すのはかばんと持ち歩きバッグだけ。金庫の中は持っている事にしない
+-- item: { [アイテム id] = 個数, ... }。どれか 1 つでも、その個数以上を
+-- 持っている時だけ有効 (or)。数えるのはかばんと持ち歩きバッグの合計で、
+-- 金庫の中は持っている事にしない
 local function has_item(item)
-    local ids = item
-    if type(item) ~= "table" then
-	ids = { item }
-    end
-    for _, id in ipairs(ids) do
-	if acitem.inventory_has_item(id) or acitem.bags_has_item(id) then
+    for id, need in pairs(item) do
+	if acitem.count_item_by_id(id, {"inventory", "bags"}) >= need then
 	    return true
 	end
     end

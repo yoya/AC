@@ -66,6 +66,22 @@ function M.count_items_by_set(id_set, places)
     return count
 end
 
+-- そのアイテムの個数 (スタックの合計)。places は count_items_by_set と同じ
+function M.count_item_by_id(id, places)
+    local items = windower.ffxi.get_items()
+    local count = 0
+    for _, place in ipairs(places) do
+	for bname in pairs(PlaceLists[place]) do
+	    for _, item in ipairs(items[bname]) do
+		if item.id == id then
+		    count = count + item.count
+		end
+	    end
+	end
+    end
+    return count
+end
+
 local inventory_total_num = function()
     local items = windower.ffxi.get_items()
     local item = items.inventory
