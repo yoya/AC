@@ -1716,7 +1716,7 @@ windower.register_event('status change', function(new, old)
     acstatus.status_change_handler(new, old)
 end)
 
---- ゾーンが変わったらリーダーだけ停止する
+--- ゾーンが変わったらリーダーだけ停止する。メンバーにも auto off を送る
 windower.register_event('zone change', function(zone, prev_zone)
     zonein.notify_change()
     ac_record.record_char()
@@ -1724,6 +1724,11 @@ windower.register_event('zone change', function(zone, prev_zone)
     ac_stat.init()
     task.init()
     if iam_leader() then
+	if control.auto then
+	    -- メンバーだけ auto のまま残ると、リーダーを待たずに敵を探したり
+	    -- 戦ったりする。受け取った側は送り主が自分のリーダーの時だけ止める
+	    io_ipc.send_all("auto", "off")
+	end
 	control.auto = false
     end
     ac_move.stop()  -- レーンで動いている移動も止める

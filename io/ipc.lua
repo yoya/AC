@@ -176,6 +176,12 @@ function M.receive(message)
 	else
 	    print("not in Party")
 	end
+    elseif method == 'auto' then
+	-- リーダーがゾーン移動で auto を止めた時、メンバーも止める (AC.lua)
+	if arg1 == 'off' and M.is_my_leader(source) then
+	    control.auto = false
+	    io_chat.info("リーダーのゾーン移動で auto off")
+	end
     elseif method == 'all' then
 	M.receive_all(arg1, arg2, arg3, arg4, arg5)
     elseif method == 'build' then
@@ -238,6 +244,21 @@ function M.receive_all(arg1, arg2, arg3, arg4, arg5)
 	print("io/ipc.receive_all", arg1, arg2, arg3, arg4, arg5)
     end
     M.AC.addon_command_handler(arg1, arg2, arg3, arg4, arg5)
+end
+
+-- name が自分のパーティのリーダーか。別のエリアにいても分かる
+function M.is_my_leader(name)
+    local party = windower.ffxi.get_party()
+    if party == nil or party.party1_leader == nil then
+	return false
+    end
+    for i = 0, 5 do
+	local member = party["p"..i]
+	if member ~= nil and member.id == party.party1_leader then
+	    return member.name == name
+	end
+    end
+    return false
 end
 
 function M.in_party()
