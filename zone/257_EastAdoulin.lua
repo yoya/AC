@@ -285,15 +285,19 @@ M.automatic_routes = {
 	  zone_from=139 -- ホルレーの岩峰(AMANトとローブ)
 	},
 	{ route="hp2warp", contents="trove", item={
-	      9275,  -- マーズオーブ
-	      9276,  -- ビーナスオーブ
+	      [9275] = 1,  -- マーズオーブ
+	      [9276] = 1,  -- ビーナスオーブ
 	} },
 	
 	{ route="hp-jeuno-port", contents="Leveling",
-	  zone_from= {
-	      273, -- ウォーの門 (レベル上げ Lv99=>Mlv)
-	      291, -- 醴泉島 (レベル上げ Lv1=>Lv99)
-	  },
+	  item={
+	      [1127] = 100,  -- 獣神印章
+	      [2957] = 100,  -- 魔神印章
+	  }
+--	  zone_from={
+--	      273, -- ウォーの門 (レベル上げ Lv99=>Mlv)
+--	      291, -- 醴泉島 (レベル上げ Lv1=>Lv99)
+--	  },
 	},
 	-- { route="none_hp2", contents="Trove" },    -- 動かない
 	{ route="none_hp2", contents="Peculiar" }, -- 動かない
