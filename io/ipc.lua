@@ -176,8 +176,6 @@ function M.receive(message)
 	else
 	    print("not in Party")
 	end
-    elseif method == 'warp' then
-	M.receive_warp(source, tonumber(arg1), arg2)
     elseif method == 'all' then
 	M.receive_all(arg1, arg2, arg3, arg4, arg5)
     elseif method == 'build' then
@@ -240,42 +238,6 @@ function M.receive_all(arg1, arg2, arg3, arg4, arg5)
 	print("io/ipc.receive_all", arg1, arg2, arg3, arg4, arg5)
     end
     M.AC.addon_command_handler(arg1, arg2, arg3, arg4, arg5)
-end
-
--- name が自分のパーティのリーダーか。別のエリアにいても分かる
-function M.is_my_leader(name)
-    local party = windower.ffxi.get_party()
-    if party == nil or party.party1_leader == nil then
-	return false
-    end
-    for i = 0, 5 do
-	local member = party["p"..i]
-	if member ~= nil and member.id == party.party1_leader then
-	    return member.name == name
-	end
-    end
-    return false
-end
-
--- リーダーがワープのルートを始めた (ac/move)。同じゾーンにいれば同じルートを
--- 走って、同じギミックで同じ行き先を選ぶ。dests は "," 区切りのルート名
-function M.receive_warp(source, zone_id, dests)
-    if not M.is_my_leader(source) then
-	return
-    end
-    local zone = windower.ffxi.get_info().zone
-    if zone ~= zone_id or dests == nil then
-	io_chat.infof("リーダーのワープ: 別のゾーンなので追わない (%s)", tostring(dests))
-	return
-    end
-    local dest_table = {}
-    for d in dests:gmatch("[^,]+") do
-	table.insert(dest_table, d)
-    end
-    io_chat.infof("リーダーのワープを追う: %s", dests)
-    local aczone = require 'zone'
-    local ac_move = require 'ac/move'
-    ac_move.auto_move_to(zone, dest_table, aczone.get_route_table(zone))
 end
 
 function M.in_party()

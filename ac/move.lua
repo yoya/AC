@@ -718,41 +718,6 @@ function move_to(route, route_table, next_route, reverse)
     return true
 end
 
--- 触るとワープするギミック。リーダーがこれに触るルートを始めたら、
--- メンバーにも同じルートを走らせる (Veridical Conflux はクルオワープ)
-local warp_gimmick_names = { "Home Point", "Waypoint", "Survival Guide",
-			     "Veridical Conflux" }
-
-local function is_warp_route(route)
-    for _, p in ipairs(route or {}) do
-	local name = p.touch or p.target
-	if type(name) == "string" then
-	    for _, n in ipairs(warp_gimmick_names) do
-		if string.find(name, n, 1, true) then
-		    return true
-		end
-	    end
-	end
-    end
-    return false
-end
-
--- リーダーがワープのルートを始めたら、メンバーにも同じルートを送る。
--- 受け取った側 (io/ipc の "warp") は、送り主が自分のリーダーで同じゾーンに
--- いる時だけ走る。メンバーは送らないので、送り返しで回らない
-local function send_warp_to_members(zone_id, destTable, route_table)
-    if route_table == nil or not ac_party.iam_leader() then
-	return
-    end
-    for _, dest in ipairs(destTable) do
-	if is_warp_route(route_table[dest:gsub("^%-", "")]) then
-	    local io_ipc = require 'io/ipc'  -- io/ipc は ac/move を使うので遅らせる
-	    io_ipc.send_all("warp", zone_id, table.concat(destTable, ","))
-	    return
-	end
-    end
-end
-
 function auto_move_to(zone_id, destTable, route_table)
     if destTable[1] == nil then
         if route_table == nil then
@@ -787,7 +752,6 @@ function auto_move_to(zone_id, destTable, route_table)
 	    print("auto_move_to: 移動中なので起動しない", destTable[1])
 	    return
 	end
-	send_warp_to_members(zone_id, destTable, route_table)
 	-- 最後まで走り切ったか。中断・エラーと見分ける
 	local completed = false
 	-- 呼び出し元 (ac move、自動ルート、テキストへの反応) は一度きりなので、
