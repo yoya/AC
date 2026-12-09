@@ -292,6 +292,20 @@ function M.on_active_packet(data)
 	    active[id] = progress
 	end
     end
+    -- 計装: AC が送っていない目標が増えたら知らせる。設定していない
+    -- 「上位ミッションBF(M)」(3788) が勝手に設定されると報告があったが、
+    -- コードにも roe アドオンにも送る経路が無く、ログにも跡が無かった。
+    -- いつ・何の後に増えるかを見る (原因が分かったら外す)
+    if prev ~= nil then
+	for id in pairs(active) do
+	    if prev[id] == nil and not sent[id] then
+		local res = require 'resources'
+		local o = res.roe_objectives[id]
+		io_chat.warnf("エミネンス目標: AC が送っていない %s (%d) が増えた (AC が最後に送った: %s)",
+			      o ~= nil and o.ja or "?", id, tostring(last_sent_id))
+	    end
+	end
+    end
     -- 消えた目標は達成した (か自分で外した) 物。0x112 が次に届くまで達成済み
     -- が分からないので、今の期間のうちは送らない。枠が空いたので設定を試みる
     if prev ~= nil then
@@ -425,7 +439,7 @@ function M.tick()
 	    sent[id] = sent_key(id) or true
 	    last_sent_at = now
 	    last_sent_id = id
-	    io_chat.infof("エミネンス目標: %s を設定する", name_of(id))
+	    io_chat.infof("エミネンス目標: %s (%d) を設定する", name_of(id), id)
 	    return
 	end
     end
