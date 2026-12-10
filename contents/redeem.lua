@@ -27,6 +27,11 @@ function M.contents_in(player)
 end
 
 function M.login()
+    -- 交換できるかはキャラ毎。同じウィンドウで前のキャラが週の上限に
+    -- 当たった (false にした) のを持ち越すと、次のキャラがユニティ交換に
+    -- 行かずモグハウスに戻っていた
+    M.eminence_point_redeem_enable = true
+    M.unity_point_redeem_enable = true
     print("モグハウスなら西アドゥリンへ移動")
     runner.wait(16)
     command.send('ac house west')
