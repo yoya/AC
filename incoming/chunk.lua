@@ -402,24 +402,7 @@ packet_handler[0x112] = function(packet, data)
     ac_roe.on_log_packet(data)
 end
 
--- 計装: range の装備変更の結果 (outgoing/chunk.lua の equiplog と対)
-local function log_equip_range_result(data)
-    if data:byte(6) ~= 2 then
-	return
-    end
-    local items = windower.ffxi.get_items()
-    local eq = items and items.equipment or {}
-    local same = eq.range == data:byte(5) and eq.range_bag == data:byte(7)
-    io_chat.printf("equiplog: in 0x050 index=%d slot=%d bag=%d (windower: range=%s bag=%s)%s",
-		   data:byte(5), data:byte(6), data:byte(7),
-		   tostring(eq.range), tostring(eq.range_bag),
-		   same and "" or " ずれている")
-end
-
 function M.incoming_handler(id, data, modified, injected, blocked)
-    if id == 0x050 then
-	log_equip_range_result(data)
-    end
     local handler = packet_handler[id]
     --print("incoming_handler:",id)
     local done = false
