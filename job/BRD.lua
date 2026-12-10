@@ -318,6 +318,51 @@ end
 --- filled : 自分が押さえている枠の数
 --- grow   : 枠を増やしてよいか。周囲に敵がいない間は増やさない
 --- 戻り値: 選んだ楽器 ("daurdabla" | "keep")。触らなかったなら nil
+-- 歌が載り切った時の、普段の楽器への持ち替え。
+-- 持ち替えが効かないまま毎 tick 送り、同じ行がチャットに 1 秒ごとに出続けた
+-- (Upachan 2026-12-10、前日までは効いていた)。原因が分からないので、
+-- 送るのは FULL_SWAP_RETRY_SEC ごとにし、効かない時は両方の楽器の
+-- 持ち場所と状態 (status が 0 以外、例えばバザー中だと着けられない) を出す
+local FULL_SWAP_RETRY_SEC = 3
+local full_swap_last = nil  -- { id = 着けようとした id, at = os.clock, n = 送った回数 }
+
+local function instrument_where(id)
+    local items = windower.ffxi.get_items()
+    local found = {}
+    for bname, bag in pairs(items or {}) do
+	if type(bag) == "table" then
+	    for _, e in ipairs(bag) do
+		if type(e) == "table" and e.id == id then
+		    table.insert(found, string.format("%s[%d] status=%s", tostring(bname),
+						      e.slot or -1, tostring(e.status)))
+		end
+	    end
+	end
+    end
+    return #found > 0 and table.concat(found, ", ") or "見つからない"
+end
+
+local function full_swap(full, id, cur_id)
+    local now = os.clock()
+    local last = full_swap_last
+    if last ~= nil and last.id == id and now - last.at < FULL_SWAP_RETRY_SEC then
+	return
+    end
+    local n = (last ~= nil and last.id == id) and last.n + 1 or 1
+    full_swap_last = { id = id, at = now, n = n }
+    if n == 1 then
+	io_chat.infof("歌が%d曲載っているので %s に持ち替え", full, res_name.item_ja(id))
+    elseif n == 3 then
+	local items = windower.ffxi.get_items()
+	local eq = items and items.equipment or {}
+	io_chat.warnf("楽器の持ち替えが効かない: 今=%s (range=%s bag=%s) 着けたい=%s",
+		      tostring(cur_id), tostring(eq.range), tostring(eq.range_bag), tostring(id))
+	io_chat.warnf("  %s: %s", tostring(cur_id), instrument_where(cur_id))
+	io_chat.warnf("  %s: %s", tostring(id), instrument_where(id))
+    end
+    ac_equip.equip_item("range", id)
+end
+
 local function instrument_tick(inst, filled, grow)
     -- 歌が載り切っているなら、ダウルダヴラ (Lv90/95 も含む) を着けていても
     -- 普段の楽器に戻す。この後の歌は全て歌い直しで、歌数+2 は要らない。
@@ -328,9 +373,7 @@ local function instrument_tick(inst, filled, grow)
 	(inst.swap or FULL_SWAP_EXTRA[inst.id] ~= nil) then
 	local id = owned_instrument_id(KEEP_IDS)
 	if id ~= nil and id ~= inst.id then
-	    io_chat.infof("歌が%d曲載っているので %s に持ち替え",
-			  full, res_name.item_ja(id))
-	    ac_equip.equip_item("range", id)
+	    full_swap(full, id, inst.id)
 	end
 	return "keep"
     end
@@ -935,6 +978,12 @@ M.attack_equip = {
 	26189,  -- 月明の指輪
         26181,  -- シーリチリング
     },
+}
+
+M.fc_equip = {
+    left_ring = {
+	26229, -- レコリング
+    }
 }
 
 M.song_equip = {
