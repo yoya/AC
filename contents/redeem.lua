@@ -47,9 +47,21 @@ function M.logout()
     push_keys({"enter"})
 end
 
+-- 買い終わった後、Defliaa の方へ走り出す。売る物を持っていれば、
+-- 西アドゥリンの tick が Defliaa まで連れて行って売り、「all売却 end」で
+-- 次の行き先を決める
+local ACHERON_SHIELD = 12385  -- sparks で買う物
+local function run_to_defliaa()
+    local me = windower.ffxi.get_mob_by_target("me")
+    --windower.ffxi.run(24 - me.x, -120 - me.y)
+    windower.ffxi.run(24 - me.x, -121 - me.y)  --XXX
+end
+
 -- エミネンスが足りなかった後の行き先。これまでは交換を無効にするだけで、
--- 次に進むきっかけが無く、Eternal Flame の前で止まっていた (買えた時は
--- 「Sparks Buying Finished.」で Defliaa へ走って売却に進む)。
+-- 次に進むきっかけが無く、Eternal Flame の前で止まっていた。
+-- 途中まで買えていたら、買い終わった時と同じく Defliaa へ走って売る
+-- (売らずにモグハウスへ戻っていた)。1 個も買えていなければ売る物が無く、
+-- tick が Defliaa へ連れて行かないので、ここで次の行き先へ移動する。
 -- ルートは今いる場所に一番近い点から走るので、Defliaa 発のルートを使える。
 -- 同じ事を表すメッセージが続けて届く事があるので、10 秒以内は 1 回だけ
 local NOT_ENOUGH_DEBOUNCE_SEC = 10
@@ -61,7 +73,9 @@ local function after_eminence_not_enough()
 	return
     end
     not_enough_at = now
-    if M.unity_point_redeem_enable and ac_char.unity_point() > 9 then
+    if acitem.inventory_has_item(ACHERON_SHIELD) then
+	run_to_defliaa()
+    elseif M.unity_point_redeem_enable and ac_char.unity_point() > 9 then
 	command.send("ac move def2nuna")  -- ユニティポイント交換へ
     else
 	command.send("ac move def2mog")   -- モグハウスへ
@@ -81,8 +95,7 @@ function M.incoming_text_handler(text)
 	push_keys({1, "numpad*"}) -- lock を外す
     elseif string.contains(text, "Sparks Buying Finished.") or
 	string.contains(text, "アイテムを整理した後") then
-	--windower.ffxi.run(24 - me.x, -120 - me.y)
-	windower.ffxi.run(24 - me.x, -121 - me.y)  --XXX
+	run_to_defliaa()
     elseif string.contains(text, "You do not have enough sparks.") or
 	string.contains(text, "エミネンスが足りません") or
 	string.contains(text, "アイテム等の交換に使用できるエミネンスポイントは、") then
