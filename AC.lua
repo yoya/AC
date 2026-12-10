@@ -79,7 +79,6 @@ local zone_change = require 'zone/change'
 local zonein = require 'zone/zonein'
 local outgoing_chunk = require 'outgoing/chunk'
 local incoming_chunk = require 'incoming/chunk'
-local ac_warplog = require 'ac/warplog'  -- 計装 (ワープギミックのパケット)
 local incoming_text = require 'incoming/text'
 
 local acmob = require 'mob'
@@ -1749,12 +1748,10 @@ end)
 
 windower.register_event('incoming chunk', function(id, data, modified, injected, blocked)
     incoming_chunk.incoming_handler(id, data, modified, injected, blocked)
-    ac_warplog.on_incoming(id, data)
 end)
 
 windower.register_event('outgoing chunk', function(id, data, modified, injected, blocked)
     outgoing_chunk.outgoing_handler(id, data, modified, injected, blocked)
-    ac_warplog.on_outgoing(id, data)
 end)
 
 windower.register_event('incoming text', function(data, modified, original_mode, modified_mode, blocked)
