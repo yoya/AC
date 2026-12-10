@@ -407,8 +407,13 @@ local function log_equip_range_result(data)
     if data:byte(6) ~= 2 then
 	return
     end
-    io_chat.printf("equiplog: in 0x050 index=%d slot=%d bag=%d",
-		   data:byte(5), data:byte(6), data:byte(7))
+    local items = windower.ffxi.get_items()
+    local eq = items and items.equipment or {}
+    local same = eq.range == data:byte(5) and eq.range_bag == data:byte(7)
+    io_chat.printf("equiplog: in 0x050 index=%d slot=%d bag=%d (windower: range=%s bag=%s)%s",
+		   data:byte(5), data:byte(6), data:byte(7),
+		   tostring(eq.range), tostring(eq.range_bag),
+		   same and "" or " ずれている")
 end
 
 function M.incoming_handler(id, data, modified, injected, blocked)
