@@ -521,6 +521,33 @@ function move_to(route, route_table, next_route, reverse)
         print(idx, name, r)
         move_to(r, route_table)
     end
+    -- 続く 2 点の高さが Z_STEP_MAX 以上違う区間 (坂) には、間の点を
+    -- 直線で補間して足す。下の判定は通った点どうしの高さで見ていて、
+    -- 10 以上違うと「too far」(distance が別の階とみなす) と崖の判定で
+    -- 移動を打ち切る。ルートは段差を通らない前提 (エジワの pec など)。
+    -- z の無い点を挟む区間は、高さが分からないので補間しない
+    local Z_STEP_MAX = 10
+    local interpolated = {}
+    local last = nil  -- 直前の座標の点
+    for _, p in ipairs(route) do
+	if p.x ~= nil then
+	    if last ~= nil and last.z ~= nil and p.z ~= nil and
+		math.abs(p.z - last.z) >= Z_STEP_MAX then
+		local n = math.floor(math.abs(p.z - last.z) / Z_STEP_MAX) + 1
+		for k = 1, n - 1 do
+		    local t = k / n
+		    table.insert(interpolated, {
+			x = last.x + (p.x - last.x) * t,
+			y = last.y + (p.y - last.y) * t,
+			z = last.z + (p.z - last.z) * t,
+		    })
+		end
+	    end
+	    last = p
+	end
+	table.insert(interpolated, p)
+    end
+    route = interpolated
     print("moveFrom", math.round(pos.x, 2), math.round(pos.y, 2))
     local start_idx = nearest_idx(pos, route)
 --    print('start_idx', start_idx)
