@@ -402,7 +402,19 @@ packet_handler[0x112] = function(packet, data)
     ac_roe.on_log_packet(data)
 end
 
+-- 計装: range の装備変更の結果 (outgoing/chunk.lua の equiplog と対)
+local function log_equip_range_result(data)
+    if data:byte(6) ~= 2 then
+	return
+    end
+    io_chat.printf("equiplog: in 0x050 index=%d slot=%d bag=%d",
+		   data:byte(5), data:byte(6), data:byte(7))
+end
+
 function M.incoming_handler(id, data, modified, injected, blocked)
+    if id == 0x050 then
+	log_equip_range_result(data)
+    end
     local handler = packet_handler[id]
     --print("incoming_handler:",id)
     local done = false
