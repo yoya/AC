@@ -508,7 +508,8 @@ function M.use_equip_item(slot, item_id, item_name, delay)
     task.all_clear() -- 他タスクが邪魔しないよう全消去
     ac_equip.equip_save(EQUIP_ITEM_BANK_KEY) -- 今の装備を記録
     runner.wait(1)
-    ac_equip.equip_item(slot, item_id)  -- 装備する
+    local prev_id = ac_equip.equip_item_by_slot_name(slot)  -- 外す物
+    ac_equip.equip_item_by_name(slot, item_id)  -- 装備する
     windower.ffxi.run(false) -- 足を止める
     runner.wait(delay + 1)  -- delay ぴったりだと50%程度失敗する
     -- 計装: 使う直前に、Windower から見て付け替わっているか
@@ -523,6 +524,10 @@ function M.use_equip_item(slot, item_id, item_name, delay)
     task.set_task_simple(c, 0, 5)  -- delay が信用できないので一旦 sleep で。
     runner.wait(2)
     ac_equip.equip_restore(EQUIP_ITEM_BANK_KEY)  -- 前の装備に戻す
+    -- 付け替えた部位は位置で戻すと効かない事があるので、名前でも戻す
+    if prev_id ~= nil and prev_id ~= 0 and prev_id ~= item_id then
+	ac_equip.equip_item_by_name(slot, prev_id)
+    end
     -- runner.wait(2)
     -- ac_equip.equip_restore(EQUIP_ITEM_BANK_KEY)
 end

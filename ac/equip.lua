@@ -206,6 +206,30 @@ function M.equip_item(slot, item_id)
     end
 end
 
+-- /equip で使う部位名
+local EQUIP_COMMAND_SLOT = {
+    main = "main", sub = "sub", range = "range", ammo = "ammo",
+    head = "head", body = "body", hands = "hands", legs = "legs", feet = "feet",
+    neck = "neck", waist = "waist", left_ear = "ear1", right_ear = "ear2",
+    left_ring = "ring1", right_ring = "ring2", back = "back",
+}
+
+-- 名前で装備する (/equip)。equip_item (set_equip) は鞄の中の位置で指すので、
+-- Windower の見ている位置がサーバとずれていると黙って無視される
+-- (Upacha の ac warp でデジョンリングが付かなかった)。名前ならクライアントが
+-- 位置を引くので効く
+function M.equip_item_by_name(slot, item_id)
+    if type(slot) == "number" then
+	slot = equip_slots_keys[slot]
+    end
+    local name = res_name.item_ja(item_id)
+    local c = 'input /equip '..EQUIP_COMMAND_SLOT[slot]..' "'..name..'"'
+    if control.debug then
+	io_chat.print(c)
+    end
+    require('command').send(c)  -- 日本語を Shift_JIS にして送る
+end
+
 -- skip_equipped が true の時は、装備中のものを候補から外す。
 -- 装備中の 1 個を別の部位に付け替えると、元の部位が空になるため。
 function M.search_equip_item(item_id, skip_equipped)
