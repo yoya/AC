@@ -150,7 +150,15 @@ function M.incoming_text_handler(text)
 	    push_keys({1, "right", "down", "enter"}) -- どうする？
 	    push_keys({2, "right", "right", "right", "enter"}) -- 次へ進む
 	    -- 個数を聞かれるか、1 個しか交換できずにすぐ値段を言われるかを見る
-	    local ask_count = incoming_text.watch("いくつ交換するにゃあ")
+	    -- 個数を聞く時に上限も言う「いくつ交換するにゃあ？(1～1976まで)」。
+	    -- 今週の残り (UNI) で決まり、持てる数より少ない事がある。超えた
+	    -- 数を打つと「今週は、あと…UNIまで」と断られる (Paupan 12-11)
+	    local ask_count = { arrived = false, max = nil }
+	    ask_count.idx = incoming_text.add_listener("いくつ交換するにゃあ",
+						       function(t)
+		ask_count.arrived = true
+		ask_count.max = tonumber(string.match(t, "(%d+)まで"))
+	    end)
 	    local price = incoming_text.watch("お代は")
 	    push_keys({2, "right", "down", "down", "enter"}) -- プライズパウダー
 	    local selected_at = os.clock()  -- 選ぶキー操作が終わった時刻
@@ -168,9 +176,15 @@ function M.incoming_text_handler(text)
 		push_keys({"enter", "up", "enter"})
 		return
 	    end
+	    local count = exchange_point
+	    if ask_count.max ~= nil and ask_count.max < count then
+		io_chat.info("ユニティポイント交換: 上限が "..ask_count.max..
+			     " なので、それだけ交換する")
+		count = ask_count.max
+	    end
 	    -- 個数の入力。今まで選んでから 3 秒待っていたので、それより早くはしない
 	    runner.wait(math.max(0, 3 - (os.clock() - selected_at)))
-	    for c in tostring(exchange_point):gmatch(".") do
+	    for c in tostring(count):gmatch(".") do
 		-- io_chat.print(c)
 		-- push_keys({c}) -- これで数字入力できない。
 		M.dialog_keyinput(c)
