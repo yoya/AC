@@ -164,8 +164,8 @@ function M.incoming_text_handler(text)
     end
     if string.contains(text, "コマンドが実行できない") and
 	control.enemy_space == control.ENEMY_SPACE_NEAR then
-	if string.contains(text, "近づかないとコマンドが") or
-	    string.contains(text, "遠くにいるため、コマンドが")then
+	-- 「遠くにいるため」は battle/melee が tick の詰める処理で近づく
+	if string.contains(text, "近づかないとコマンドが") then
 	    if control.debug then
 		io_chat.info("前に詰める")
 	    end

@@ -2,7 +2,6 @@ local M = {}
 
 local utils = require 'utils'
 local control = require 'control'
-local keyboard = require 'keyboard'
 local command = require 'command'
 
 local io_chat = require 'io/chat'
@@ -16,6 +15,13 @@ local get_mob_position = acmob.get_mob_position
 
 -- 敵から離れているか。M.tick 内の return で true のまま次の tick へ持ち越す
 local is_far = false
+
+-- 「遠くにいるため、コマンドが実行できない」が出た後、この時刻 (os.clock)
+-- までは間合いの判定によらず敵へ走る。こちらの距離の見積もり (dist /
+-- model_size) では足りていても、ゲームは遠いと言う事がある。
+-- メッセージはコマンドのたびに出るので、届かない間は延び続ける
+local approach_until = 0
+local APPROACH_ON_FAR_SEC = 1.0
 
 local acprob = require 'prob'
 local send_command_prob = acprob.send_command_prob
@@ -101,6 +107,11 @@ end
 --- 敵との間合いを詰める。まだ移動中(この tick はここで終わり)なら true。
 local function tick_approach_enemy(player, mob, dx, dy, dist)
     local enemy_space = tick_get_enemy_space()
+    -- ENEMY_SPACE_MANUAL (99999) の時は動かない
+    if os.clock() < approach_until and enemy_space < 99999 then
+	ac_move.want_run(dx, dy)
+	return true
+    end
     -- リーダーだけが詰めていた。フォロワーは role/Follower が近接の間合いまで
     -- 運んでから交戦していたので、それで足りていた。今は掴めた時点で交戦する
     -- (参戦を 1〜2 tick 早める) ので、遠いまま交戦した分をここで詰める。
@@ -298,9 +309,18 @@ end
 
 function M.incoming_text_handler(text)
     if string.contains(text, "遠くにいるため、コマンドが実行できない") then
-	keyboard.longpush_key("w", 1.0) -- 前に出る
+	-- 今の <t> の事を言っている時だけ。別の敵なら <t> へ走っても届かない
+	local t = windower.ffxi.get_mob_by_target("t")
+	if t ~= nil and string.contains(text, t.name.."は遠くにいるため") then
+	    if control.debug then
+		io_chat.infof("遠いと言われたので %s に近づく dist:%.2f model_size:%.2f",
+			      t.name, math.sqrt(t.distance), t.model_size or 0)
+	    end
+	    -- キーを直接押すと tick の移動とぶつかるので、tick の詰める
+	    -- 処理 (tick_approach_enemy) に走らせる
+	    approach_until = os.clock() + APPROACH_ON_FAR_SEC
+	end
     end
-	
 end
 
 return M
