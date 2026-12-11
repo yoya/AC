@@ -672,11 +672,15 @@ function argument_means_on(s)
     return nil
 end
 
+-- ac warp / dim / holla / mea
+local WARP_SUBCOMMANDS = { warp = true, dim = true, holla = true, mea = true }
+
 -- 同じ PC の複数キャラが同時にゾーンインすると、背景が出ないまま固まって
 -- POL ごと落ちる事がある。発動をこの秒数ずつずらす
 local WARP_STAGGER_SEC = 2
 
-function M.warp_with_equip(arg, delay)
+-- stagger_on が真の時だけ発動をずらす (ac all warp)。直に叩いた時は delay 秒
+function M.warp_with_equip(arg, delay, stagger_on)
     task.all_clear()
     local player = windower.ffxi.get_player()
     -- 何番目に飛ぶか。フォロワーを名前順に並べ、リーダーは最後。
@@ -703,7 +707,7 @@ function M.warp_with_equip(arg, delay)
 	    end
 	end
     end
-    local stagger = order * WARP_STAGGER_SEC
+    local stagger = stagger_on and order * WARP_STAGGER_SEC or 0
     if arg == 'warp' then
 	if player.main_job == "BLM" or player.sub_job == "BLM" and
 	    100 <= player.vitals.mp then
@@ -1132,6 +1136,11 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
         stop()
     elseif subcommand == 'all' then
 	io_chat.notice("ac all ", arg1, arg2, arg3, arg4, arg5)
+	-- ワープは全員で飛ぶ時だけ発動をずらす。受け取った側にも分かるよう
+	-- 引数に印を付けて送る (ac warp all)
+	if WARP_SUBCOMMANDS[arg1] and arg2 == nil then
+	    arg2 = "all"
+	end
 	io_ipc.send_all("all", arg1, arg2, arg3, arg4, arg5)
 	M.addon_command_handler(arg1, arg2, arg3, arg4, arg5)
     elseif subcommand == 'attack' or subcommand == 'att' or subcommand == 'at' then
@@ -1583,9 +1592,8 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	end
     elseif subcommand == 'use' then
 	cmd_use(arg1)
-    elseif subcommand == 'warp' or
-	subcommand == 'dim' or subcommand == 'holla' or subcommand == 'mea' then
-	M.warp_with_equip(subcommand, 10)
+    elseif WARP_SUBCOMMANDS[subcommand] then
+	M.warp_with_equip(subcommand, 10, arg1 == "all")
     elseif subcommand == 'ws' then
         change_ws(arg1)
     elseif subcommand == 'wstp' then
