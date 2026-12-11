@@ -747,6 +747,11 @@ windower.register_event('addon command', function(...)
     M.addon_command_handler(subcommand, arg1, arg2, arg3, arg4, arg5)
 end)
 
+-- ac garden return/west/east: 話しかけて移動するまでの試行回数と、
+-- メニューを選んでからゾーンが変わるのを待つ秒 (成功時は 10 秒前後)
+local GARDEN_TRY_MAX = 3
+local GARDEN_ZONE_WAIT_SEC = 30
+
 -- ac garden <行き先>: モグガーデンのモーグリ/流木を操作する
 local cmd_garden = function(zone, arg1)
     if zone ~= 280 then
@@ -756,48 +761,76 @@ local cmd_garden = function(zone, arg1)
     if arg1 == 'return' or arg1 == 'ret' or arg1 == 'r' or -- 元に戻る
 	arg1 == 'west' or arg1 == 'w' or  -- 西アドゥリン
 	arg1 == 'east' or arg1 == 'e' then  -- 東アドゥリン
-	local moogle = windower.ffxi.get_mob_by_name("Green Thumb Moogle")
-	push_keys({"escape"})
-	-- レーンのジョブの中なので、移動はその場で走り切ってから戻る
-	-- (command.send で別に起動すると、このジョブが終わるまで待たされる)
-	ac_move.auto_move_to(zone, {"mog"}, aczone.get_route_table(zone))
-	runner.wait(3)
-	windower.ffxi.run(false)
-	local greeting = incoming_text.watch("どうしたクポ")
-	-- push_keys({"enter", "enter", "enter"})  -- 空打ち+空打ち+本打ち
-	-- longpush_key("enter", 0.2)
-	-- longpush_key("enter", 0.2)
-	longpush_key("enter", 1.0)
-	-- 以前のログでは、5 秒を少し過ぎてから応答が出る事があった
-	if not incoming_text.wait(greeting, 10) then
-	    -- 応答が無いまま会話 (イベント) だけ開いて、操作できなくなる事が
-	    -- ある。どの画面か分からないのでメニューは操作せず、閉じて戻る
-	    local p = windower.ffxi.get_player()
-	    local t = windower.ffxi.get_mob_by_target("t")
-	    io_chat.warnf("モーグリの応答がありません status=%s <t>=%s 距離=%s",
-			  p and tostring(p.status) or "?",
-			  t and t.name or "なし",
-			  t and string.format("%.1f", math.sqrt(t.distance)) or "-")
+	-- ac all g r で半分ほど失敗していた。ログでは 3 通り:
+	-- タゲが外れていて応答が無い、応答の後のキー操作が別の項目に当たる、
+	-- 応答の後に何も起きない。どれもガーデンに残るので、出られたかを
+	-- ゾーンで確かめ、残っていたら会話を閉じて最初からやり直す
+	local in_garden = function()
+	    local info = windower.ffxi.get_info()
+	    return info ~= nil and info.zone == 280
+	end
+	for try = 1, GARDEN_TRY_MAX do
+	    if not in_garden() then
+		return
+	    end
+	    if try > 1 then
+		io_chat.warnf("モーグリに話しかけ直す (%d/%d)", try, GARDEN_TRY_MAX)
+	    end
+	    push_keys({"escape"})
+	    -- レーンのジョブの中なので、移動はその場で走り切ってから戻る
+	    -- (command.send で別に起動すると、このジョブが終わるまで待たされる)
+	    ac_move.auto_move_to(zone, {"mog"}, aczone.get_route_table(zone))
+	    runner.wait(3)
+	    windower.ffxi.run(false)
+	    if control.debug then  -- 計装: タゲが外れる原因を探す
+		local p = windower.ffxi.get_player()
+		local t = windower.ffxi.get_mob_by_target("t")
+		io_chat.printf("garden: 話しかける前 <t>=%s lock=%s",
+			       t and t.name or "なし",
+			       p and tostring(p.target_locked) or "?")
+	    end
+	    local greeting = incoming_text.watch("どうしたクポ")
+	    longpush_key("enter", 1.0)
+	    -- 以前のログでは、5 秒を少し過ぎてから応答が出る事があった
+	    if incoming_text.wait(greeting, 10) then
+		runner.wait(0.5)  -- 表示からメニューが入力を受けるまでの余裕
+		-- 別の場所に移動したい
+		push_keys({"right", "right", "up", "enter"})
+		runner.wait(0.5)
+		if arg1 == 'return' or arg1 == 'ret' or arg1 == 'r' then
+		    push_keys({"down", "enter"})          -- 元に戻る
+		elseif arg1 == 'west' or arg1 == 'w' then
+		    push_keys({"down", "down", "enter"})  -- 西アドゥリン
+		elseif arg1 == 'east' or arg1 == 'e' then
+		    push_keys({"right", "enter"})         -- 東アドゥリン
+		end
+		-- 移動が始まればゾーンが変わる。読み込みが遅くても足りるよう長めに
+		if runner.wait_until(function() return not in_garden() end,
+				     GARDEN_ZONE_WAIT_SEC) then
+		    return
+		end
+		io_chat.warn("モーグリのメニューで移動できませんでした")
+	    else
+		local p = windower.ffxi.get_player()
+		local t = windower.ffxi.get_mob_by_target("t")
+		io_chat.warnf("モーグリの応答がありません status=%s <t>=%s 距離=%s",
+			      p and tostring(p.status) or "?",
+			      t and t.name or "なし",
+			      t and string.format("%.1f", math.sqrt(t.distance)) or "-")
+	    end
+	    -- どの画面か分からないのでメニューは操作せず、閉じてからやり直す
 	    for _ = 1, 5 do
-		p = windower.ffxi.get_player()
+		local p = windower.ffxi.get_player()
 		if p == nil or p.status ~= pstatus.EVENT then
 		    break
 		end
 		push_keys({"escape"})
 		runner.wait(1)
 	    end
-	    return
+	    runner.wait(1)
 	end
-	runner.wait(0.5)  -- 表示からメニューが入力を受けるまでの余裕
-	-- 別の場所に移動したい
-	push_keys({"right", "right", "up", "enter"})
-	runner.wait(0.5)
-	if arg1 == 'return' or arg1 == 'ret' or arg1 == 'r' then
-	    push_keys({"down", "enter"})          -- 元に戻る
-	elseif arg1 == 'west' or arg1 == 'w' then
-	    push_keys({"down", "down", "enter"})  -- 西アドゥリン
-	elseif arg1 == 'east' or arg1 == 'e' then
-	    push_keys({"right", "enter"})         -- 東アドゥリン
+	if in_garden() then
+	    io_chat.errorf("ガーデンから出られませんでした (%d 回)", GARDEN_TRY_MAX)
 	end
     elseif arg1 == 'flot' or arg1 == 'f' then
 	local flotsam = windower.ffxi.get_mob_by_name("Flotsam")
