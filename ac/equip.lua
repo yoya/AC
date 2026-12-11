@@ -195,7 +195,14 @@ function M.equip_item(slot, item_id)
     local bag, inv_id = M.search_equip_item(item_id)
     -- print("ac/equip", slot, item_id, bag, inv_id)
     if bag ~= nil then
+	if control.debug then  -- 計装: 送った位置 (ac warp で付け替わらない件)
+	    io_chat.printf("equip_item: slot=%d item=%d -> %s[%d]",
+			   slot, item_id, tostring(equip_bags_keys[bag]), inv_id)
+	end
 	windower.ffxi.set_equip(inv_id, slot, bag)
+    else
+	io_chat.warnf("equip_item: 装備できる鞄に見つからない item=%d (%s)",
+		      item_id, tostring(res_name.item_ja(item_id)))
     end
 end
 

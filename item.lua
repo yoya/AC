@@ -511,6 +511,13 @@ function M.use_equip_item(slot, item_id, item_name, delay)
     ac_equip.equip_item(slot, item_id)  -- 装備する
     windower.ffxi.run(false) -- 足を止める
     runner.wait(delay + 1)  -- delay ぴったりだと50%程度失敗する
+    -- 計装: 使う直前に、Windower から見て付け替わっているか
+    -- (Upacha で /item がエラーになり、表示上も前の指輪のままだった)
+    local equipped_id = ac_equip.equip_item_by_slot_name(slot)
+    if equipped_id ~= item_id then
+	io_chat.warnf("use_equip_item: %s が付いていない (slot=%d に %s)",
+		      item_name, slot, tostring(equipped_id))
+    end
     local c = "input /item "..item_name.." <me>"
     -- command, delay, duration
     task.set_task_simple(c, 0, 5)  -- delay が信用できないので一旦 sleep で。
