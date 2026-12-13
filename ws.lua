@@ -14,6 +14,9 @@ M.weaponskill = 'flat'
 -- 敵の半径 (model_size) にこれを足した距離まで近づいていれば WS を撃つ。
 -- 以前は 5。それでも遠くて WS が無効になり TP だけ減るのが確認された
 local WS_RANGE_MARGIN = 3.5
+-- 弓・銃の WS は遠くから撃てる。距離はゲームの射程 (25 前後) より短め
+local RANGED_WS_MARGIN = 20
+local ranged_ws_keys = { apex = true, leaden = true, hot = true, wild = true }
 
 local prefer_weapon_skill = {
     'dragon', 'victory', 'asyura', 'shishin', 'tokon', 'rangeki', 'combo', -- 格闘
@@ -167,7 +170,11 @@ M.exec = function()
     -- model_size は敵の半径。これを超えて遠いと WS は無効になり、TP だけ
     -- 減る。敵が動いたり遅延したりする分を含めて、余裕はこの程度に抑える
     local dist = math.sqrt(mob.distance)
-    if dist > mob.model_size + WS_RANGE_MARGIN then
+    local margin = WS_RANGE_MARGIN
+    if ranged_ws_keys[M.weaponskill] then
+        margin = RANGED_WS_MARGIN
+    end
+    if dist > mob.model_size + margin then
         if control.debug then
             io_chat.infof("WS 見送り: 遠い dist:%.2f model_size:%.2f",
                           dist, mob.model_size)
