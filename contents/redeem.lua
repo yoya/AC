@@ -13,6 +13,7 @@ local io_chat = require 'io/chat'
 local ac_char = require("ac/char")
 local acitem = require 'item'
 local incoming_text = require 'incoming/text'
+local pstatus = require 'player_status'
 
 function M.tick(player)
 end
@@ -57,6 +58,34 @@ local function run_to_defliaa()
     windower.ffxi.run(24 - me.x, -121 - me.y)  --XXX
 end
 
+-- run を 1 回出すだけだと、たまに動かず立ち尽くす。sparks は最後の購入の
+-- パケットを処理する時に「Sparks Buying Finished.」を出すので、その時は
+-- まだ NPC とのイベント中で、出した run が効かない (推測。ログでは確認して
+-- いない)。イベントが終わって待機になるまで待ち、西アドゥリンの tick が
+-- 引き継ぐ位置 (zone/256 の me.x > 25.5) に着くまで run を出し直す。
+-- 優先度は LOW。tick が起動する売却 (MIDDLE) が来たらそちらに譲る
+local DEFLIAA_TICK_X = 25.5
+local GO_DEFLIAA_RETRY = 40   -- 0.5 秒おき = 20 秒
+local function go_to_defliaa()
+    runner.start("redeem go defliaa", function()
+	for i = 1, GO_DEFLIAA_RETRY do
+	    local me = windower.ffxi.get_mob_by_target("me")
+	    local player = windower.ffxi.get_player()
+	    if me == nil or player == nil then
+		return
+	    end
+	    if me.x > DEFLIAA_TICK_X then
+		return
+	    end
+	    if player.status == pstatus.IDLE then
+		run_to_defliaa()
+	    end
+	    runner.wait(0.5)
+	end
+	io_chat.warn("Defliaa へ着かなかった (x が 25.5 を超えない)")
+    end, { priority = runner.PRIORITY_LOW })
+end
+
 -- エミネンスが足りなかった後の行き先。これまでは交換を無効にするだけで、
 -- 次に進むきっかけが無く、Eternal Flame の前で止まっていた。
 -- 途中まで買えていたら、買い終わった時と同じく Defliaa へ走って売る
@@ -74,7 +103,7 @@ local function after_eminence_not_enough()
     end
     not_enough_at = now
     if acitem.inventory_has_item(ACHERON_SHIELD) then
-	run_to_defliaa()
+	go_to_defliaa()
     elseif M.unity_point_redeem_enable and ac_char.unity_point() > 9 then
 	command.send("ac move def2nuna")  -- ユニティポイント交換へ
     else
@@ -95,7 +124,7 @@ function M.incoming_text_handler(text)
 	push_keys({1, "numpad*"}) -- lock を外す
     elseif string.contains(text, "Sparks Buying Finished.") or
 	string.contains(text, "アイテムを整理した後") then
-	run_to_defliaa()
+	go_to_defliaa()
     elseif string.contains(text, "You do not have enough sparks.") or
 	string.contains(text, "エミネンスが足りません") or
 	string.contains(text, "アイテム等の交換に使用できるエミネンスポイントは、") then
