@@ -577,7 +577,11 @@ function tick_serial()
 	    end
 	end
     elseif player.status == pstatus.ENGAGED then  -- 戦闘中
-	timed("battle", battle.tick, player, me)
+	-- ワープの待ち中は WS や敵への接近をしない (詠唱や移動で /item が
+	-- 失敗する)。回復などジョブの tick は上で回っている
+	if not warp_waiting() then
+	    timed("battle", battle.tick, player, me)
+	end
     elseif player.status == pstatus.DEAD then  -- 死亡
     elseif player.status == pstatus.EVENT then  -- イベント中
     elseif player.status == pstatus.RESTING then  -- 休憩中
