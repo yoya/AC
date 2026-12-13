@@ -18,6 +18,9 @@ local ac_roe = require('ac/roe')
 local ac_stat = require('ac/stat')
 
 local packet_handler = { }
+
+-- 最後に受け取った時刻 (os.clock)。ac inject currinfo1/2 の応答の確認用
+M.last_rx = {}
 local res = require 'resources'
 local res_name = require 'res_name'
 
@@ -354,7 +357,16 @@ end
 
 -- Currency Info (Currencies I)
 packet_handler[0x113] = function(packet)
+    M.last_rx[0x113] = os.clock()
     local player = windower.ffxi.get_player()
+    if player == nil then
+	-- ログイン・ゾーン移動の直後。ここで player.id を引くとエラーで
+	-- 情報が捨てられる
+	if control.debug then
+	    io_chat.warn("0x113: player == nil のため捨てた")
+	end
+	return
+    end
     local char = {
 	eminence_point  = packet["Sparks of Eminence"],  -- 70
 	login_point     = packet["Login Points"],        -- A8
@@ -379,7 +391,14 @@ end
 
 -- Currency Info (Currencies2)
 packet_handler[0x118] = function(packet)
+    M.last_rx[0x118] = os.clock()
     local player = windower.ffxi.get_player()
+    if player == nil then
+	if control.debug then
+	    io_chat.warn("0x118: player == nil のため捨てた")
+	end
+	return
+    end
     local char = {
 	hallmark       = packet["Hallmarks"],
 	total_hallmark = packet["Total Hallmarks"],

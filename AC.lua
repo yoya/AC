@@ -1348,12 +1348,24 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    io_chat.error("ac house west|east|garden")
 	end
     elseif subcommand == 'inject' then
-	if arg1 == 'currinfo1' then
-	    local p = packets.new('outgoing', 0x10F, {}) -- Curr Info
-	    packets.inject(p)
-	elseif arg1 == 'currinfo2' then
-	    local p = packets.new('outgoing', 0x115, {}) -- Curr Info 2
-	    packets.inject(p)
+	if arg1 == 'currinfo1' or arg1 == 'currinfo2' then
+	    -- 0x10F (Currency Menu) → 応答 0x113、0x115 (Currency 2 Menu) →
+	    -- 応答 0x118。debug の時は、3 秒待って応答が無ければ知らせる
+	    local req, res_id = 0x10F, 0x113
+	    if arg1 == 'currinfo2' then
+		req, res_id = 0x115, 0x118
+	    end
+	    local t0 = os.clock()
+	    packets.inject(packets.new('outgoing', req, {}))
+	    if control.debug then
+		coroutine.schedule(function()
+		    local rx = incoming_chunk.last_rx[res_id]
+		    if rx == nil or rx < t0 then
+			io_chat.warnf("%s: 0x%03X に応答 0x%03X が来ない",
+				      arg1, req, res_id)
+		    end
+		end, 3)
+	    end
 	elseif arg1 == 'partylist' then  -- 落ちる
 	    --local p = packets.new('outgoing', 0x078, {}) -- Party list request
 	    --packets.inject(p)
