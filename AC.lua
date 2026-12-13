@@ -494,6 +494,12 @@ function tick()
     runner.set_wait_observer(nil)
 end
 
+-- 発動後に /item を打って装備を戻すまでの余裕
+local WARP_WAIT_MARGIN_SEC = 15
+local function warp_waiting()
+    return control.warp_until ~= nil and os.clock() < control.warp_until
+end
+
 function tick_serial()
     -- print("tick_serial")
     local player = windower.ffxi.get_player()
@@ -521,8 +527,11 @@ function tick_serial()
         return
     end
     timed("roe", ac_roe.tick)  -- エミネンス目標の自動設定 (issue #3)
+    -- ワープの待ち中は反撃で交戦しない。交戦すると ac_equip.tick が装備を
+    -- 戻して、付けたデジョンリングが外れる (Opasan 12-13 のログ)
     if not control.auto then
-        if timed("reactive", battle.reactive_tick, player) then
+        if not warp_waiting() and
+            timed("reactive", battle.reactive_tick, player) then
             -- 反撃で交戦したら auto に切り替え、WS/JA/MA やフォロワーの参戦は
             -- auto の仕組みに任せる。attack は off にして、倒した後に別の敵を
             -- 探しに行かないようにする (ac attack off 相当)。
@@ -536,7 +545,9 @@ function tick_serial()
     --
     -- ここからは control.auto のみ
     --
-    timed("equip", ac_equip.tick, player)
+    if not warp_waiting() then
+        timed("equip", ac_equip.tick, player)
+    end
     timed("job", acjob.tick, player)
     -- リーダーだけが送る。フォロワーはこれで参戦する敵を知る
     timed("publish_enemy", io_ipc.publish_enemy)
@@ -556,6 +567,8 @@ function tick_serial()
 	if ac_move.auto then  -- automove 中
 	    pull.base_pos = {x=0, y=0, z=0}
 	    get_mob_position(pull.base_pos, "me")  -- start pos を更新
+	elseif warp_waiting() then
+	    -- ワープの待ち中は新しい敵を探して戦わない
 	else -- automove 中は敵を探索して戦ったり、所定の位置に戻ったりしない
 	    if iam_leader() == true or control.puller then
 		timed("leader_idle", role_Leader.tick_idle, player, me)
@@ -708,6 +721,9 @@ function M.warp_with_equip(arg, delay, stagger_on)
 	end
     end
     local stagger = stagger_on and order * WARP_STAGGER_SEC or 0
+    -- 待っている間、tick は反撃・装備の戻し・敵探しをしない (warp_waiting)。
+    -- 中断されても残らないよう、期限で切れる印にする
+    control.warp_until = os.clock() + delay + stagger + WARP_WAIT_MARGIN_SEC
     if arg == 'warp' then
 	if player.main_job == "BLM" or player.sub_job == "BLM" and
 	    100 <= player.vitals.mp then
