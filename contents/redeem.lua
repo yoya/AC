@@ -67,7 +67,9 @@ end
 local DEFLIAA_TICK_X = 25.5
 local GO_DEFLIAA_RETRY = 40   -- 0.5 秒おき = 20 秒
 local function go_to_defliaa()
-    runner.start("redeem go defliaa", function()
+    -- 移動のレーン (MIDDLE) がまだ走っている事がある。start は断られて
+    -- 何も起きないので、空くまで待つ start_wait を使う
+    runner.start_wait("redeem go defliaa", function()
 	for i = 1, GO_DEFLIAA_RETRY do
 	    local me = windower.ffxi.get_mob_by_target("me")
 	    local player = windower.ffxi.get_player()
