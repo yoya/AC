@@ -5,10 +5,15 @@ local res_name = require 'res_name'
 local utils = require 'utils'
 local command = require 'command'
 local io_chat = require 'io/chat'
+local control = require 'control'
 
 local M = {}
 
 M.weaponskill = 'flat'
+
+-- 敵の半径 (model_size) にこれを足した距離まで近づいていれば WS を撃つ。
+-- 以前は 5。それでも遠くて WS が無効になり TP だけ減るのが確認された
+local WS_RANGE_MARGIN = 3.5
 
 local prefer_weapon_skill = {
     'dragon', 'victory', 'asyura', 'shishin', 'tokon', 'rangeki', 'combo', -- 格闘
@@ -159,8 +164,14 @@ M.exec = function()
         return false
     end
     -- mob.distance は距離の2乗なので sqrt する (ac/pos.lua の distance と同じ)
-    -- model_size は敵の半径。近接の間合いに少し余裕を持たせる
-    if math.sqrt(mob.distance) > mob.model_size + 5 then
+    -- model_size は敵の半径。これを超えて遠いと WS は無効になり、TP だけ
+    -- 減る。敵が動いたり遅延したりする分を含めて、余裕はこの程度に抑える
+    local dist = math.sqrt(mob.distance)
+    if dist > mob.model_size + WS_RANGE_MARGIN then
+        if control.debug then
+            io_chat.infof("WS 見送り: 遠い dist:%.2f model_size:%.2f",
+                          dist, mob.model_size)
+        end
         return false
     end
     local player = windower.ffxi.get_player()
