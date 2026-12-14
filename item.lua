@@ -479,6 +479,17 @@ M.trade_by_item_table = function(mob, item_table)
     return true
 end
 
+-- /item などを出す。exclusive のレーン (ac use など) の間は tick が task.tick
+-- まで進まず、task に積んだものはレーンが終わるまで実行されない。その間は
+-- 直接送る (呼び元が runner.wait で間を空けている)
+local function send_item_command(c, duration)
+    if runner.exclusive() then
+	require('command').send(c)
+    else
+	task.set_task_simple(c, 0, duration)
+    end
+end
+
 -- アイテムの使用。スクロールの学習など
 M.use_item_include_bags = function(item_id, duration)
     if duration == nil then
@@ -491,7 +502,7 @@ M.use_item_include_bags = function(item_id, duration)
     if inventory_has_item(item_id) then
         local name = res_name.item(item_id)
 	local c = 'input /item '..name..' <me>'
-	task.set_task_simple(c, 0, duration)
+	send_item_command(c, duration)
         ret = true
         runner.wait(duration)
     end
@@ -521,7 +532,7 @@ function M.use_equip_item(slot, item_id, item_name, delay)
     end
     local c = "input /item "..item_name.." <me>"
     -- command, delay, duration
-    task.set_task_simple(c, 0, 5)  -- delay が信用できないので一旦 sleep で。
+    send_item_command(c, 5)  -- delay が信用できないので一旦 sleep で。
     runner.wait(2)
     ac_equip.equip_restore(EQUIP_ITEM_BANK_KEY)  -- 前の装備に戻す
     -- 付け替えた部位は位置で戻すと効かない事があるので、名前でも戻す
