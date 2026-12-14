@@ -255,6 +255,14 @@ local RELOCK_CHECK_SEC = 1
 -- 入っている事がある。1 個しか持っていないものを取り合うと、後から
 -- 付けた部位に移動して先の部位が空になる (装備が脱げる) ので、この
 -- 呼び出しで使った id を覚えておき、装備中のものは候補から外す。
+-- ac warp の待ち中か (AC.lua の warp_with_equip が control.warp_until を立てる)。
+-- 待ち中に戦闘の開始・終了で指輪を替えると、付けたデジョンリングなどが外れる
+local RING_SLOTS = { left_ring = true, right_ring = true }
+function M.warp_waiting()
+    return control.warp_until ~= nil and os.clock() < control.warp_until
+end
+local warp_waiting = M.warp_waiting
+
 function M.equip_item_by_priority_tree(item_tree)
     local items = windower.ffxi.get_items()
     -- 指定アイテムを既に装備している部位は着替え不要なので、
@@ -278,8 +286,9 @@ function M.equip_item_by_priority_tree(item_tree)
     for slot_name, ids in pairs(item_tree) do
 	local slot = equip_slots[slot_name]
 	local fixed = M.fixed_equip[slot_name]
-	-- 固定装備が付いている部位は着替えない
-	if fixed == nil or not utils.table.contains(fixed, equiped_item_ids[slot_name]) then
+	-- 固定装備が付いている部位は着替えない。ワープの待ち中は指輪も
+	if (fixed == nil or not utils.table.contains(fixed, equiped_item_ids[slot_name])) and
+	    not (RING_SLOTS[slot_name] and warp_waiting()) then
 	    for _, id in ipairs(ids) do
 		if id == equiped_item_ids[slot_name] then
 		    used_item_ids[id] = true  -- 既にこの部位に付いている

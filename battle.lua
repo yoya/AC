@@ -43,7 +43,8 @@ function M.start()
     -- right_ring = 14
     local slot = 14
     local item_id = M.orig_equip_right_ring_item_id
-    if item_id ~= nil then
+    -- ワープの待ち中は指輪を替えない (付けたデジョンリングが外れる)
+    if item_id ~= nil and not ac_equip.warp_waiting() then
 	ac_equip.equip_item(slot, item_id)
     end
     acjob.battle_start()
@@ -62,6 +63,11 @@ function M.finish()
     -- print("battle finish")
     -- 次に戦う予定がない(attack off でリンクする敵もいない)場合、
     -- 移動装備に着替える
+    -- ワープの待ち中は指輪を替えない。今の指輪が待ちの間に付けた物で、
+    -- 元の指輪として覚えてしまうのも避ける
+    if ac_equip.warp_waiting() then
+	return
+    end
     -- right_ring = 14
     local slot_name = "right_ring"
     local orig_item_id = ac_equip.equip_item_by_slot_name(slot_name)

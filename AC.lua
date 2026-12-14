@@ -496,9 +496,7 @@ end
 
 -- 発動後に /item を打って装備を戻すまでの余裕
 local WARP_WAIT_MARGIN_SEC = 15
-local function warp_waiting()
-    return control.warp_until ~= nil and os.clock() < control.warp_until
-end
+local warp_waiting = ac_equip.warp_waiting  -- 指輪の付け替えも見る (ac/equip.lua)
 
 function tick_serial()
     -- print("tick_serial")
