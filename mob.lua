@@ -64,10 +64,11 @@ function is_mob_linked(mob)
     return ally_id_set[mob.claim_id] == true
 end
 
-local always_attackable_mobs = {
-    -- ドメインベーション
-    "Azi Dahaka", "Naga Raja", "Quetzalcoatl", "Mireu",
-}
+-- 他人が先に戦闘を始めて claim されていても、手を出してよい敵。
+-- ドメインベーションは誰が先に殴っても全員で戦う。ボスだけでなく取り巻き
+-- (Azi Dahaka's Dragon など) も入れる。以前はボスだけで、取り巻きを
+-- 他人が先に殴ると、auto で戦いに行かなかった
+local always_attackable_mobs = M.domain_enemy_list
 local non_attackable_mobs = {
     "fep2",
     "Resolute Leafkin", -- ミッション「門」
