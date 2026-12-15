@@ -243,6 +243,36 @@ local function owned_instrument_id(ids)
     return c.id or nil
 end
 
+-- ダウルダヴラ (歌数+2) が装備できる鞄に見つからない時に、どこにあるかを出す。
+-- 持っているのに枠が増えない時の切り分け用 (装備できる鞄は inventory と
+-- wardrobe 系だけ。モグサッチェルなどにあると、持っていても見つからない)。
+-- 毎 tick 全バッグを走査しないよう、owned の引き直しと同じ間隔で 1 回だけ出す
+local daurdabla_warned_at = nil
+local function warn_daurdabla_missing()
+    local now = os.time()
+    if daurdabla_warned_at ~= nil and now - daurdabla_warned_at < OWNED_RECHECK then
+	return
+    end
+    daurdabla_warned_at = now
+    local want = {}
+    for _, id in ipairs(DAURDABLA_IDS) do want[id] = true end
+    for id in pairs(FULL_SWAP_EXTRA) do want[id] = true end
+    local found = {}
+    for bname, bag in pairs(windower.ffxi.get_items() or {}) do
+	if type(bag) == "table" then
+	    for _, e in ipairs(bag) do
+		if type(e) == "table" and want[e.id] then
+		    table.insert(found, string.format("%s(%d) が %s[%d]",
+						       res_name.item_ja(e.id), e.id,
+						       tostring(bname), e.slot or -1))
+		end
+	    end
+	end
+    end
+    io_chat.warnf("ダウルダヴラ (歌数+2) が装備できる鞄に見つからない: %s",
+		  #found > 0 and table.concat(found, ", ") or "どの鞄にも無い")
+end
+
 -- 今の楽器まわりの状況。get_items を何度も引かないよう、1 tick に1回作る。
 ---  held : 今かかっている歌の本数。target はこれを下回らない
 -- 戻り値:
@@ -265,6 +295,9 @@ local function instrument_state(player, held)
     -- 持ち替えないなら、今着けている楽器だけで決める
     local keep = swap and owned_instrument_id(KEEP_IDS) or id
     local grow = swap and owned_instrument_id(DAURDABLA_IDS) or nil
+    if swap and grow == nil then
+	warn_daurdabla_missing()
+    end
     return {
 	id = id,
 	swap = swap,
@@ -389,6 +422,10 @@ local function instrument_tick(inst, filled, grow)
     -- ダウルダヴラを持っていなければ普段の楽器のまま (歌数は増やせない)
     local id = want == "daurdabla" and inst.grow_id or inst.keep_id
     if id ~= nil and id ~= inst.id then
+	-- 枠を増やす歌の前後で楽器が変わる所。増えない時にどこで外れたかを見る
+	io_chat.infof("歌 %d曲 (普段 %d曲, 目標 %d曲, クラリオン %s): %s に持ち替え",
+		      filled, inst.keep_cap, inst.target, tostring(inst.clarion),
+		      res_name.item_ja(id))
 	ac_equip.equip_item("range", id)
     end
     return want
