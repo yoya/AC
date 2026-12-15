@@ -2,7 +2,7 @@
 
 local M = {}
 
-local ac_stat = require('ac/stat')
+local aczone = require 'zone'
 local io_chat =  require('io/chat')
 local ac_record =  require('ac/record')
 local task = require 'task'
@@ -10,7 +10,7 @@ local task = require 'task'
 -- 敵を倒した時に呼ばれる関数
 function M.done()
     task.all_clear() -- 戦闘後の動きが不自然なので、一旦タスク削除
-    ac_stat.print()
+    aczone.event_handler("statprint")  -- ゾーンごとの戦闘後の表示。討伐数は KC アドオン
     ac_record.record_char()
     local player = windower.ffxi.get_player()
     if player == nil then  -- フェイルセーフ

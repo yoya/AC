@@ -65,7 +65,6 @@ local io_net = require 'io/net'
 local io_ipc = require 'io/ipc'
 io_ipc.AC = M  -- for callback
 
-local ac_stat = require 'ac/stat'
 local acinspect = require 'inspect'
 
 local acitem = require 'item'
@@ -1535,12 +1534,10 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	    if not acjob.show(player, "song", arg2) then
 		io_chat.warn("ac show song: 今のメインジョブに song 表示はありません")
 	    end
-	elseif arg1 == 'stat' then
-	    ac_stat.print()
 	elseif arg1 == 'task' then
 	    task.print()
 	else
-	    io_chat.print("ac show { auto | char | chatcolor | control | inventory | listener | mob | party | roll [all] | song [all] | stat | task }")
+	    io_chat.print("ac show { auto | char | chatcolor | control | inventory | listener | mob | party | roll [all] | song [all] | task }")
 	end
     elseif subcommand == 'shutdown' then
 	io_chat.notice("#### Shutdown!!!")
@@ -1733,7 +1730,6 @@ end)
 windower.register_event('login', function()
     -- ws.init()  -- このタイミングだと前のキャラのジョブが反映される
     seed_random()  -- load 時に player が nil だった場合の取り直し
-    ac_stat.init()
     ac_equip.init()  -- 前のキャラのバッグ内位置で装備し直さない
     contents.login()
 end)
@@ -1758,7 +1754,6 @@ end)
 
 windower.register_event('job change', function()
     ws.init()
-    ac_stat.init()
     ac_equip.init()
     -- command, delay, duration
     task.set_task_simple("ac inject currinfo1", 2, 1)
@@ -1778,7 +1773,6 @@ windower.register_event('zone change', function(zone, prev_zone)
     zonein.notify_change()
     ac_record.record_char()
     ac_record.record_spells()
-    ac_stat.init()
     task.init()
     control.auto = false
     ac_move.stop()  -- レーンで動いている移動も止める

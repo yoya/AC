@@ -14,7 +14,6 @@ local ac_buff = require('ac/buff')
 local ac_char = require('ac/char')
 local ac_party = require('ac/party')
 local role = require('role')
-local ac_stat = require('ac/stat')
 
 local packet_handler = { }
 
@@ -67,7 +66,6 @@ packet_handler[0x028] = function(packet)
 	acinspect.ws(id)
 	local player = windower.ffxi.get_player()
 	if player.id == id then
-	    ac_stat.ws()
 	    task.on_ws_start()
 	end
     elseif cate == 4 then
@@ -146,18 +144,8 @@ packet_handler[0x029] = function(packet)
     if (mesg == 6 or mesg == 20) then
 	-- io_chat.print(packet)
 	local actor_index = packet["Actor Index"]
-	local target_index = packet["Target Index"]
-	-- io_chat.print("defeated enemy: actor:"..actor_index .. " target:"..target_index)
 	if not ac_party.is_member_index(actor_index) then
 	    return  -- 恐らく他パーティが倒してるのでスルー
-	end
-	local mob = windower.ffxi.get_mob_by_index(target_index)
-	if mesg == 6 then  -- defeated enemy
-	    ac_stat.defeat(mob.name)
-	elseif mesg == 20 then  -- falling enemy (イリュージョン)
-	    ac_stat.falling(mob.name)
-	    io_chat.set_next_color(3)
-	    io_chat.print("XXX: action message: Fall???")
 	end
 	-- ac_defeated.done() -- set_task で表示しない時に戻せるよう残す
 	-- command, delay, duration, period, eachfight)

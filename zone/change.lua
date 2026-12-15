@@ -2,7 +2,6 @@ local aczone = require 'zone'
 local runner = require 'runner'
 local ac_pos = require 'ac/pos'
 local ac_move = require 'ac/move'
-local ac_stat = require 'ac/stat'
 local io_chat = require 'io/chat'
 local command = require 'command'
 local ac_party = require 'ac/party'
@@ -427,7 +426,6 @@ end
 function M.zone_change_handler(zone, prev_zone)
     -- zone 毎の処理
     print("zone/change zone_change_handler: "..zone.." <= "..tostring(prev_zone))
-    ac_stat.init()
     task.all_clear()
     pull.base_pos = nil
     reset_role_move()

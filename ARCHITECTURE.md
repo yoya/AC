@@ -161,10 +161,10 @@ tick の中身、サブコマンドの実装は `AC.lua` の外に出す。新�
 | イベント | リセットするもの |
 |---|---|
 | load | seed, ws, zone_in, task 3 件 |
-| login | seed, stat, equip |
+| login | seed, equip |
 | logout | zone_change, equip, contents の zone_override, party ×2, inspect, battle, prob, buff, task |
-| job change | ws, stat, equip, task 3 件 |
-| zone change | record ×2, stat, task, control.auto（リーダーのみ）, move.auto, use_* ×3, point_cheer, zone_change_handler, ws, task ×3, control の INIT_VALUES ×4, base_pos |
+| job change | ws, equip, task 3 件 |
+| zone change | record ×2, task, control.auto（リーダーのみ）, move.auto, use_* ×3, point_cheer, zone_change_handler, ws, task ×3, control の INIT_VALUES ×4, base_pos |
 
 `lifecycle.lua` に手続きとして明示列挙する。ただし**他モジュールの内部フィールドを
 外から `nil` / `{}` に戻すのはやめる**（現状 `AC.lua` の logout がやっている）。
