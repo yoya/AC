@@ -100,25 +100,28 @@ function M.want_clarion_call(held, keep_id, grow_id)
     return held < M.target_songs(keep_id, grow_id, true)
 end
 
--- 楽器の持ち替え。
+-- 歌い始めた直後に着ける楽器。
 --
 -- 歌の枠が増えるのは「今かかっていない曲」を歌った時だけで、増やせるのは
--- その歌が着弾した瞬間の楽器の歌数まで。かかっている曲の歌い直しは枠を
--- 増やさないので、普段の楽器 (ミラクルチアー、無ければギャッラルホルン)
--- のままでよい。
--- つまりダウルダヴラが要るのは、普段の楽器で載る本数まで埋まっていて、
--- まだ目標に届いていない間だけ。
+-- その歌が歌い終わった瞬間の楽器の歌数まで。かかっている曲の歌い直しは
+-- 枠を増やさないので、普段の楽器のままでよい。
 --
--- 持ち替えは曲と曲の間で済んでいればよい。
----  song_count : 自分が押さえている枠の数
----  keep_cap   : 普段の楽器で載る本数 (クラリオンコール中は1曲多い)
----  target     : 維持したい本数 (M.target_songs)
---- 戻り値: "daurdabla" | "keep"
-function M.want_instrument(song_count, keep_cap, target)
-    if keep_cap <= song_count and song_count < target then
-	return "daurdabla"
+--  - ダウルダヴラを持っていて、新しい曲を歌う時:
+--      クラリオンコール中で4曲かかっている → ダウルダヴラ (5曲目)
+--      クラリオンコール無しで3曲かかっている → ダウルダヴラ (4曲目)
+--  - それ以外は普段の楽器 (ミラクルチアー、無ければ歌数+1の持っている物)
+--  - どちらも無ければ nil (触らない)
+---  held     : 自分が押さえている枠の数 (歌い始める前)
+---  clarion  : クラリオンコール中か
+---  new_song : これから歌う曲が今かかっていないか
+---  grow_id  : ダウルダヴラの item id。持っていなければ nil
+---  keep_id  : 普段の楽器の item id。持っていなければ nil
+--- 戻り値: 着けたい楽器の item id。着けない (触らない) なら nil
+function M.choose_instrument(held, clarion, new_song, grow_id, keep_id)
+    if grow_id ~= nil and new_song and held == (clarion and 4 or 3) then
+	return grow_id
     end
-    return "keep"
+    return keep_id
 end
 
 -- 維持する曲と、その残り秒を選ぶ。

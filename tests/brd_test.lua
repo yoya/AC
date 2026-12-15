@@ -271,41 +271,30 @@ do
 	  song_plan.want_clarion_call(6, MIRACLE, DAURDABLA), false)
 end
 
-print("=== want_instrument: 楽器の持ち替え")
+print("=== choose_instrument: 歌い始めた直後に着ける楽器")
 do
-    -- ミラクルチアーで3曲、クラリオンコール中は4曲まで載る。
-    -- 目標はダウルダヴラ込みの4曲
-    local MIRACLE_CAP, CLARION_CAP, TARGET = 3, 4, 4
-    check("0曲", song_plan.want_instrument(0, MIRACLE_CAP, TARGET), "keep")
-    check("2曲", song_plan.want_instrument(2, MIRACLE_CAP, TARGET), "keep")
-    check("3曲でダウルダヴラ",
-	  song_plan.want_instrument(3, MIRACLE_CAP, TARGET), "daurdabla")
-    check("4曲でミラクルチアーに戻す",
-	  song_plan.want_instrument(4, MIRACLE_CAP, TARGET), "keep")
-    -- ダウルダヴラを持っていない時のクラリオンコール中。目標の4曲は
-    -- ミラクルチアーのまま載るので持ち替えない
-    check("クラリオンコール中の3曲はミラクルチアー",
-	  song_plan.want_instrument(3, CLARION_CAP, TARGET), "keep")
-    check("クラリオンコール中の4曲もミラクルチアー",
-	  song_plan.want_instrument(4, CLARION_CAP, TARGET), "keep")
-    -- ダウルダヴラ + クラリオンコールの5曲。4曲目まではミラクルチアーで
-    -- 載るので、持ち替えるのは5曲目を歌う時だけ
-    local TARGET5 = 5
-    check("5曲目まで3曲はミラクルチアー",
-	  song_plan.want_instrument(3, CLARION_CAP, TARGET5), "keep")
-    check("4曲でダウルダヴラ (5曲目を歌う)",
-	  song_plan.want_instrument(4, CLARION_CAP, TARGET5), "daurdabla")
-    check("5曲でミラクルチアーに戻す",
-	  song_plan.want_instrument(5, CLARION_CAP, TARGET5), "keep")
-    -- クラリオンコールが切れた後。5曲乗ったままなら歌い直すだけなので
-    -- ミラクルチアーでよい (かかっている曲の歌い直しは枠を使わない)
-    check("クラリオンコール切れ後の5曲はミラクルチアー",
-	  song_plan.want_instrument(5, MIRACLE_CAP, TARGET5), "keep")
-    check("数え過ぎてもミラクルチアー",
-	  song_plan.want_instrument(6, MIRACLE_CAP, TARGET), "keep")
-    -- ダウルダヴラを持っていなければ目標は3曲。持ち替えようとしない
-    check("目標に届いていれば持ち替えない",
-	  song_plan.want_instrument(3, MIRACLE_CAP, 3), "keep")
+    local MIRACLE, DAURDABLA = 22249, 18839
+    local function pick(held, clarion, new_song, grow, keep)
+	return song_plan.choose_instrument(held, clarion, new_song, grow, keep)
+    end
+    -- クラリオンコール無し: 3曲かかっている時の新しい曲だけダウルダヴラ
+    check("無し 0曲", pick(0, false, true, DAURDABLA, MIRACLE), MIRACLE)
+    check("無し 2曲", pick(2, false, true, DAURDABLA, MIRACLE), MIRACLE)
+    check("無し 3曲 新しい曲", pick(3, false, true, DAURDABLA, MIRACLE), DAURDABLA)
+    check("無し 3曲 歌い直し", pick(3, false, false, DAURDABLA, MIRACLE), MIRACLE)
+    check("無し 4曲", pick(4, false, true, DAURDABLA, MIRACLE), MIRACLE)
+    -- クラリオンコール中: 4曲かかっている時の新しい曲だけダウルダヴラ
+    check("中 3曲", pick(3, true, true, DAURDABLA, MIRACLE), MIRACLE)
+    check("中 4曲 新しい曲", pick(4, true, true, DAURDABLA, MIRACLE), DAURDABLA)
+    check("中 4曲 歌い直し", pick(4, true, false, DAURDABLA, MIRACLE), MIRACLE)
+    check("中 5曲", pick(5, true, true, DAURDABLA, MIRACLE), MIRACLE)
+    -- ダウルダヴラ未所持
+    check("未所持はミラクルチアー", pick(3, false, true, nil, MIRACLE), MIRACLE)
+    check("未所持 クラリオン中 4曲", pick(4, true, true, nil, MIRACLE), MIRACLE)
+    -- どちらも無い
+    check("ダウルダヴラだけ 3曲", pick(3, false, true, DAURDABLA, nil), DAURDABLA)
+    check("ダウルダヴラだけ 0曲は触らない", pick(0, false, true, DAURDABLA, nil), nil)
+    check("楽器なしは触らない", pick(3, false, true, nil, nil), nil)
 end
 
 print(("=== brd_test: %d NG"):format(ng))

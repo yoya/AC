@@ -16,6 +16,7 @@ local ac_buff = require 'ac/buff'
 local ac_party = require 'ac/party'
 local ac_equip = require 'ac/equip'
 local song_plan = require 'job/song_plan'
+local control = require 'control'
 
 M.main_job_prob_table = {
     -- { 100, 60, 'input /ma 魔法のフィナーレ <t>', 8, true },
@@ -104,7 +105,7 @@ local my_song = {}
 --   min   : コマンドを送った時の、その status の一番短い残り
 --   at    : コマンドを送った時刻 (まだ送っていなければ積んだ時刻)
 --   sent  : コマンドを送ったか
---   want  : その歌の為に選んだ楽器。着弾するまで持ち替え直さない為
+--   inst  : その歌の為に選んだ楽器 (item id)。着弾するまで着けておく為
 -- 着弾するまで次を積まない。判定できないまま次を積むと、まだ残り 0 に
 -- 見えている曲をもう一度積んだり、対応がずれたまま別の曲を選んだりする。
 --
@@ -191,36 +192,26 @@ end
 --
 -- 楽器の持ち替え
 --
--- 普段はミラクルチアー (歌数+1)、持っていなければギャッラルホルン。
--- 歌の枠を増やす時だけダウルダヴラ (歌数+2) に着替え、増やしたら戻す。
--- 判断は song_plan.want_instrument にある。
---
--- 枠が増えるのは「今かかっていない曲」を歌った時だけで、かかっている曲を
--- 歌い直しても増えも減りもしない。だから普段の楽器で歌えばよく、
--- 逆に一度落とした枠はダウルダヴラを持ち直すまで戻らない
+-- 歌い始めた直後 (song_sent) に着ける楽器を決める。判断は
+-- song_plan.choose_instrument にある。
+--   ダウルダヴラ (歌数+2) を持っていて、クラリオンコール中に4曲 / 無しで
+--   3曲かかっている時に新しい曲を歌うなら、ダウルダヴラで歌って枠を増やす。
+--   それ以外はミラクルチアー。無ければ歌数+1の楽器で持っている物。
+-- 枠が増えるのは「今かかっていない曲」を歌った時だけで、歌い直しでは
+-- 増えも減りもしない。一度落とした枠はダウルダヴラで歌い直すまで戻らない
 
--- 普段の楽器。先にある物ほど優先する。
--- ギャッラルホルンは歌数+を持たないが、枠が埋まった後の歌い直しには
--- 歌数は要らないので、ミラクルチアーが無ければこちらで歌う
+-- 普段の楽器。先にある物ほど優先する。歌数+1の物 (song_plan の
+-- EXTRA_SONGS_BY_ID が 1 の物)。ミラクルチアーが無ければ持っている物を使う
 local KEEP_IDS = {
     22249,         -- ミラクルチアー
-    18840, 18572,  -- ギャッラルホルン (Lv99)
+    18576, 18575,  -- ダウルダヴラ (Lv95, Lv90)
+    21401, 21400,  -- ブラーハープ+1, ブラーハープ
+    21407,         -- テルパンダー
+    22306,         -- ラックナシェード
 }
--- ダウルダヴラ。歌数+2 の Lv99 だけを見る。歌数+1 の物はミラクルチアーと
+-- ダウルダヴラ。歌数+2 の Lv99 だけを見る。歌数+1 の物は普段の楽器と
 -- 同じ本数までしか載らないので、持ち替える意味がない
 local DAURDABLA_IDS = { 18839, 18571 }
-
--- 持ち替えの対象。これ以外の物を着けている時は、自分で選んだものとして触らない
-local SWAP_TARGET = {}
-for _, id in ipairs(KEEP_IDS) do SWAP_TARGET[id] = true end
-for _, id in ipairs(DAURDABLA_IDS) do SWAP_TARGET[id] = true end
--- 歌が載り切った時だけ、普段の楽器に戻す対象に加える物。
--- 歌数+1 のダウルダヴラは普段の判断では触らないが、着けたまま歌い直す
--- 理由も無い
-local FULL_SWAP_EXTRA = {
-    [18575] = true,  -- ダウルダヴラ (Lv90)
-    [18576] = true,  -- ダウルダヴラ (Lv95)
-}
 
 -- ids のうち持っている最初の item id。持っていなければ nil。
 -- 維持したい本数がこれで決まる。毎 tick 全バッグを走査するのは重いので
@@ -249,6 +240,9 @@ end
 -- 毎 tick 全バッグを走査しないよう、owned の引き直しと同じ間隔で 1 回だけ出す
 local daurdabla_warned_at = nil
 local function warn_daurdabla_missing()
+    if not control.debug then
+	return  -- 持っていない人のログを埋めない
+    end
     local now = os.time()
     if daurdabla_warned_at ~= nil and now - daurdabla_warned_at < OWNED_RECHECK then
 	return
@@ -256,7 +250,6 @@ local function warn_daurdabla_missing()
     daurdabla_warned_at = now
     local want = {}
     for _, id in ipairs(DAURDABLA_IDS) do want[id] = true end
-    for id in pairs(FULL_SWAP_EXTRA) do want[id] = true end
     local found = {}
     for bname, bag in pairs(windower.ffxi.get_items() or {}) do
 	if type(bag) == "table" then
@@ -277,10 +270,9 @@ end
 ---  held : 今かかっている歌の本数。target はこれを下回らない
 -- 戻り値:
 --   id       : 今着けている楽器の item id (楽器を持っていなければ nil)
---   swap     : 持ち替えの対象か。短剣や、自分で選んだ楽器なら false
 --   clarion  : クラリオンコール中か
---   keep_id  : 持ち替えずに着ける楽器の item id
---   grow_id  : 枠を増やす時だけ着ける楽器の item id。無ければ nil
+--   keep_id  : 普段着ける楽器の item id。持っていなければ nil
+--   grow_id  : 枠を増やす時だけ着ける楽器の item id (ダウルダヴラ)。無ければ nil
 --   keep_cap : 普段の楽器で載る本数。クラリオンコール中は1曲多い
 --   target   : 維持したい歌の本数
 --
@@ -290,17 +282,14 @@ end
 -- 持ち替えても target は動かない
 local function instrument_state(player, held)
     local id = equipped_instrument_id()
-    local swap = id ~= nil and SWAP_TARGET[id] ~= nil
     local clarion = has_clarion_call(player)
-    -- 持ち替えないなら、今着けている楽器だけで決める
-    local keep = swap and owned_instrument_id(KEEP_IDS) or id
-    local grow = swap and owned_instrument_id(DAURDABLA_IDS) or nil
-    if swap and grow == nil then
+    local keep = owned_instrument_id(KEEP_IDS)
+    local grow = owned_instrument_id(DAURDABLA_IDS)
+    if grow == nil then
 	warn_daurdabla_missing()
     end
     return {
 	id = id,
-	swap = swap,
 	clarion = clarion,
 	keep_id = keep,
 	grow_id = grow,
@@ -343,92 +332,6 @@ local function clarion_tick(inst, filled)
     task.set_task(task.PRIORITY_HIGH,
 		  task.new_task(CLARION_CALL_COMMAND, 0, 2,
 				CLARION_CALL_PERIOD, false))
-end
-
--- 着けたい楽器に着替える。
--- 着弾待ちの間は選び直さない。歌い終わる前に戻すと、その歌は戻した後の
--- 楽器の歌数で載る事になり、増やすつもりだった枠が増えない。
---- filled : 自分が押さえている枠の数
---- grow   : 枠を増やしてよいか。周囲に敵がいない間は増やさない
---- 戻り値: 選んだ楽器 ("daurdabla" | "keep")。触らなかったなら nil
--- 歌が載り切った時の、普段の楽器への持ち替え。
--- 持ち替えが効かないまま毎 tick 送り、同じ行がチャットに 1 秒ごとに出続けた
--- (Upachan 2026-12-10、前日までは効いていた)。原因が分からないので、
--- 送るのは FULL_SWAP_RETRY_SEC ごとにし、効かない時は両方の楽器の
--- 持ち場所と状態 (status が 0 以外、例えばバザー中だと着けられない) を出す
-local FULL_SWAP_RETRY_SEC = 3
-local full_swap_last = nil  -- { id = 着けようとした id, at = os.clock, n = 送った回数 }
-
-local function instrument_where(id)
-    local items = windower.ffxi.get_items()
-    local found = {}
-    for bname, bag in pairs(items or {}) do
-	if type(bag) == "table" then
-	    for _, e in ipairs(bag) do
-		if type(e) == "table" and e.id == id then
-		    table.insert(found, string.format("%s[%d] status=%s", tostring(bname),
-						      e.slot or -1, tostring(e.status)))
-		end
-	    end
-	end
-    end
-    return #found > 0 and table.concat(found, ", ") or "見つからない"
-end
-
-local function full_swap(full, id, cur_id)
-    local now = os.clock()
-    local last = full_swap_last
-    if last ~= nil and last.id == id and now - last.at < FULL_SWAP_RETRY_SEC then
-	return
-    end
-    local n = (last ~= nil and last.id == id) and last.n + 1 or 1
-    full_swap_last = { id = id, at = now, n = n }
-    if n == 1 then
-	io_chat.infof("歌が%d曲載っているので %s に持ち替え", full, res_name.item_ja(id))
-    elseif n == 3 then
-	local items = windower.ffxi.get_items()
-	local eq = items and items.equipment or {}
-	io_chat.warnf("楽器の持ち替えが効かない: 今=%s (range=%s bag=%s) 着けたい=%s",
-		      tostring(cur_id), tostring(eq.range), tostring(eq.range_bag), tostring(id))
-	io_chat.warnf("  %s: %s", tostring(cur_id), instrument_where(cur_id))
-	io_chat.warnf("  %s: %s", tostring(id), instrument_where(id))
-    end
-    ac_equip.equip_item("range", id)
-end
-
-local function instrument_tick(inst, filled, grow)
-    -- 歌が載り切っているなら、ダウルダヴラ (Lv90/95 も含む) を着けていても
-    -- 普段の楽器に戻す。この後の歌は全て歌い直しで、歌数+2 は要らない。
-    -- 着弾待ちの want より優先する。下の判断は自分の枠の数え方
-    -- (filled) に頼るので、そこが外れるとダウルダヴラのまま歌い続ける
-    local full = inst.clarion and 5 or 4
-    if (song_count() or 0) >= full and
-	(inst.swap or FULL_SWAP_EXTRA[inst.id] ~= nil) then
-	local id = owned_instrument_id(KEEP_IDS)
-	if id ~= nil and id ~= inst.id then
-	    full_swap(full, id, inst.id)
-	end
-	return "keep"
-    end
-    if not inst.swap then
-	return nil
-    end
-    local want = pending and pending.want
-    if want == nil then
-	want = grow
-	    and song_plan.want_instrument(filled, inst.keep_cap, inst.target)
-	    or "keep"
-    end
-    -- ダウルダヴラを持っていなければ普段の楽器のまま (歌数は増やせない)
-    local id = want == "daurdabla" and inst.grow_id or inst.keep_id
-    if id ~= nil and id ~= inst.id then
-	-- 枠を増やす歌の前後で楽器が変わる所。増えない時にどこで外れたかを見る
-	io_chat.infof("歌 %d曲 (普段 %d曲, 目標 %d曲, クラリオン %s): %s に持ち替え",
-		      filled, inst.keep_cap, inst.target, tostring(inst.clarion),
-		      res_name.item_ja(id))
-	ac_equip.equip_item("range", id)
-    end
-    return want
 end
 
 -- 今の状況で歌う曲の並び (優先順の全曲)。何曲維持するかは
@@ -597,6 +500,44 @@ local function family_state(sid)
     return #rs, rs[#rs] or 0
 end
 
+-- 歌い始めた直後に、歌い終わる時に着けておきたい楽器を決める。
+-- 歌える本数は歌い終わった瞬間の楽器で決まるので、詠唱中に着け終われば
+-- 間に合う。決めた楽器は pending.inst に残し、着弾待ちの間に着いて
+-- いなければ着け直す (instrument_tick)。
+-- 歌い終わった後は戻さない。次の歌を歌い始める時にまた選ぶ
+local function start_instrument(song_name)
+    local player = windower.ffxi.get_player()
+    if player == nil then
+	return nil
+    end
+    local held = filled_slots(plan_remains(ALL_SONGS))
+    local remains = plan_remains({ song_name })
+    local new_song = (remains[1] or 0) <= 0
+    local clarion = has_clarion_call(player)
+    local grow = owned_instrument_id(DAURDABLA_IDS)
+    local keep = owned_instrument_id(KEEP_IDS)
+    local id = song_plan.choose_instrument(held, clarion, new_song, grow, keep)
+    if control.debug then
+	io_chat.printf("楽器: %s 歌 %d曲 クラリオン %s 新しい曲 %s → %s (今 %s)",
+		       song_name, held, tostring(clarion), tostring(new_song),
+		       id ~= nil and res_name.item_ja(id) or "触らない",
+		       tostring(equipped_instrument_id()))
+    end
+    return id
+end
+
+-- 歌っている間、決めた楽器が着いているかを見て、着いていなければ着ける
+local function instrument_tick()
+    if pending == nil or not pending.sent or pending.inst == nil then
+	return
+    end
+    if equipped_instrument_id() ~= pending.inst then
+	io_chat.infof("歌 %s: %s に持ち替え", pending.name,
+		      res_name.item_ja(pending.inst))
+	ac_equip.equip_item("range", pending.inst)
+    end
+end
+
 -- task がコマンドを送る時に呼ばれる。ここが「歌い始めた瞬間」なので、
 -- 着弾の判定に使う実測はここで取り直す。
 -- 歌の装束は送ってから着る。効果は歌い終わった時の装備で決まるので、
@@ -609,16 +550,16 @@ local function song_sent(song_name)
     if sid == nil then
 	pending = nil  -- status が引けない曲は着弾を判定できない。待たない
     else
-	-- 積んだ時に選んだ楽器は引き継ぐ。捨てると歌っている間に選び直して、
-	-- 増やすつもりだった枠が増えない
-	local want = pending and pending.name == song_name and pending.want or nil
 	local count, min = family_state(sid)
 	pending = { name = song_name, sid = sid, count = count, min = min,
-		    at = os.time(), sent = true, want = want }
+		    at = os.time(), sent = true }
     end
     command.send("input /song "..song_name.." <me>")
     if pending ~= nil then
 	ac_equip.equip_item_by_priority_tree(M.song_equip)
+	-- 歌い始めた直後に楽器を着る。歌い終わる瞬間の楽器で枠が決まる
+	pending.inst = start_instrument(song_name)
+	instrument_tick()
     end
 end
 
@@ -706,8 +647,8 @@ local function song_tick(player)
     local waiting = waiting_song()
     local enemy = enemy_near(player)
     local inst, plan, remains, filled = song_state(player)
-    -- 楽器は歌っていない間も見る (着弾したら普段の楽器に戻す為)
-    local want = instrument_tick(inst, filled, enemy)
+    -- 歌っている間、決めた楽器が着いているかを見る (効かなかった時の着け直し)
+    instrument_tick()
     if waiting then
 	return
     end
@@ -733,7 +674,7 @@ local function song_tick(player)
 	-- 積んだ印。実測は song_sent (コマンドを送る時) で取り直す
 	local count, min = family_state(sid)
 	pending = { name = name, sid = sid, count = count, min = min,
-		    at = os.time(), sent = false, want = want }
+		    at = os.time(), sent = false }
     end
     -- command, delay, duration, period, eachfight
     task.set_task(task.PRIORITY_MIDDLE,
@@ -886,7 +827,7 @@ function M.show_song(player, arg)
 		   #SONG_PLANS[plan_key], #plan)
     io_chat.printf("押さえている枠:%d 普段の楽器で載る本数:%d 着けたい楽器:%s",
 		   filled, inst.keep_cap,
-		   song_plan.want_instrument(filled, inst.keep_cap, inst.target))
+		   inst.target > filled and "ダウルダヴラ込みで増やせる" or "足りている")
     io_chat.printf("クラリオンコール 使いたい:%s 今使える:%s",
 		   tostring(song_plan.want_clarion_call(filled, inst.keep_id,
 							inst.grow_id)),
