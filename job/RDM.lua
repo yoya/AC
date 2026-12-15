@@ -13,6 +13,7 @@ local acmob = require 'mob'
 local res = require 'resources'
 
 local pstatus = require 'player_status'
+local incoming_text = require 'incoming/text'
 
 local M = {}
 
@@ -129,6 +130,22 @@ local ENSPELL_ENEMY_RANGE = 50 -- 戦闘外はこの距離に敵が居る時だ�
 
 -- 着弾待ち。{ at = 唱えた時刻, element = 唱えた属性, remain = 唱えた時のその属性の残り秒 }
 local enspell_pending = nil
+-- 着弾のチャット (「→Xは、エンサンダーの効果。」) を待つ listener の id
+local enspell_listener = nil
+
+-- 着弾した (または諦めた)。待ちを外して攻撃用の装備に戻す。
+-- 戻すのは、着弾のチャットを受けた時にすぐ呼ぶ。0x063 のバフ更新を
+-- tick (1 秒おき) で見て戻すと、遅れて敵を倒すのが遅くなる
+local function enspell_done()
+    if enspell_listener ~= nil then
+	incoming_text.remove_listener(enspell_listener)
+	enspell_listener = nil
+    end
+    if enspell_pending ~= nil then
+	enspell_pending = nil
+	ac_equip.equip_item_by_priority_tree(M.attack_equip)
+    end
+end
 
 -- element のエン系の一番長い残り秒。かかっていなければ 0、分からなければ nil
 local function enspell_remain(element)
@@ -196,6 +213,18 @@ local function enspell_sent()
     command.send('input /ma '..ENSPELL_BY_ELEMENT[element].name..' <me>')
     enspell_pending = { at = os.time(), element = element,
 			remain = enspell_remain(element) or 0 }
+    if enspell_listener ~= nil then
+	incoming_text.remove_listener(enspell_listener)
+    end
+    local me = windower.ffxi.get_player()
+    local my_name = me ~= nil and me.name or nil
+    enspell_listener = incoming_text.add_listener(
+	ENSPELL_BY_ELEMENT[element].name..'の効果', function(text)
+	    -- 他の人にかかった時は戻さない
+	    if my_name ~= nil and string.find(text, my_name, 1, true) then
+		enspell_done()
+	    end
+    end)
     ac_equip.equip_item_by_priority_tree(M.enhance_equip)
 end
 
@@ -206,8 +235,7 @@ local function enspell_tick(player)
 	local remain = enspell_remain(enspell_pending.element)
 	local landed = remain ~= nil and remain > enspell_pending.remain
 	if landed or os.time() - enspell_pending.at >= ENSPELL_PENDING_MAX then
-	    enspell_pending = nil
-	    ac_equip.equip_item_by_priority_tree(M.attack_equip)
+	    enspell_done()  -- チャットを取り逃した時の保険
 	end
 	return
     end
