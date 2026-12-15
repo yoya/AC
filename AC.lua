@@ -18,7 +18,6 @@ local command = require 'command'
 local task = require 'task'
 local runner = require 'runner'
 local role = require 'role'
-local ac_roe = require 'ac/roe'
 local works = require 'works'
 local contents = require 'contents'
 contents.AC = M
@@ -524,7 +523,6 @@ function tick_serial()
     if zonein.is_loading() then
         return
     end
-    timed("roe", ac_roe.tick)  -- エミネンス目標の自動設定 (issue #3)
     -- ワープの待ち中は反撃で交戦しない。交戦すると ac_equip.tick が装備を
     -- 戻して、付けたデジョンリングが外れる (Opasan 12-13 のログ)
     if not control.auto then
@@ -1550,17 +1548,6 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
     elseif subcommand == 'test' then
         print("test command")
         acmob.PartyTargetMob()
-    elseif subcommand == 'roe' then
-	-- エミネンス目標の自動設定 (ac/roe.lua)
-	if arg1 == 'on' or arg1 == 'off' then
-	    ac_roe.enabled = (arg1 == 'on')
-	end
-	-- エラーをチャット (ログ) に出す。コンソールだけだと原因が追えない。
-	-- show は待たないので pcall で包める
-	local ok, err = pcall(ac_roe.show)
-	if not ok then
-	    io_chat.errorf("ac roe: %s", tostring(err))
-	end
     elseif subcommand == 'runner' then
 	cmd_runner(arg1, arg2)
     elseif subcommand == 'task' and arg1 == 'stat' then
@@ -1652,7 +1639,6 @@ local function dispatch_command(subcommand, arg1, arg2, arg3, arg4, arg5)
 	io_chat.print('    record char|spells - Record Status to LogFile')
 	io_chat.print('    reload             - Reload AC process')
 	io_chat.print('    roundtrip <period> - RoundTrip zone')
-	io_chat.print('    roe [on|off]       - Show/switch auto RoE objectives')
 	io_chat.print('    runner [probe|cancel|stat [reset]] - Show/test action lane')
         io_chat.print('    show mob|...       - Show something')
 	io_chat.print('    tick <period>      - Change tick period')
@@ -1724,7 +1710,6 @@ windower.register_event('load', function()
     -- ロード時は既にそのゾーンに居るので、ゾーンイン完了 (outgoing 0x011) は
     -- もう飛んだ後。待たせると自動移動がここで止まってしまう
     zonein.assume_done()
-    ac_roe.load()  -- 直前に届いていたエミネンス目標 (0x111) を読む
     zone_change.zone_in_handler(zone, nil, true)
     -- command, delay, duration
     task.set_task_simple("ac inject currinfo1", 2, 1)
@@ -1797,7 +1782,6 @@ windower.register_event('zone change', function(zone, prev_zone)
     task.init()
     control.auto = false
     ac_move.stop()  -- レーンで動いている移動も止める
-    ac_roe.login()  -- エミネンス目標を読み直して、設定を試みる
     use_silt = false
     use_beads = false
     use_faith = false

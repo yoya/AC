@@ -14,7 +14,6 @@ local ac_buff = require('ac/buff')
 local ac_char = require('ac/char')
 local ac_party = require('ac/party')
 local role = require('role')
-local ac_roe = require('ac/roe')
 local ac_stat = require('ac/stat')
 
 local packet_handler = { }
@@ -190,8 +189,6 @@ end
 
 -- Char Stats -- id がないので(パーティメンバーでなく)自分のみの情報？
 packet_handler[0x061] = function(packet)
-    -- 自分のユニティリーダー (エミネンス目標の自動設定で使う)
-    ac_roe.on_unity_id(packet["Unity ID"])
     local player = windower.ffxi.get_player()
     local char = {
 	main_job_id = packet["Main job"],
@@ -342,8 +339,6 @@ end
 
 -- Update Current Sparks via 110
 packet_handler[0x110] = function(packet)
-    -- 今週のユニティ共通目標の組 (エミネンス目標の自動設定で使う)
-    ac_roe.on_shared_designator(packet["Unity (Shared) designator"])
     local player = windower.ffxi.get_player()
     if player == nil then
 	print("packet_handler[0x110]: player == nil")
@@ -409,16 +404,6 @@ packet_handler[0x118] = function(packet)
     }
     ac_char.update(player.id, char)
     acevent.fire("char update", char)
-end
-
--- エミネンス・レコードの今の目標。ビットで詰まっているので生データを読む
-packet_handler[0x111] = function(packet, data)
-    ac_roe.on_active_packet(data)
-end
-
--- エミネンス・レコードの達成済みの目標
-packet_handler[0x112] = function(packet, data)
-    ac_roe.on_log_packet(data)
 end
 
 function M.incoming_handler(id, data, modified, injected, blocked)
