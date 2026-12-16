@@ -28,6 +28,8 @@ M.more_attractive_enemy_list = {
     "Gargoyle",
     -- アルタナM
     "Atomos", "Aquila", "Haudrale",
+    -- 珍妙なモンスター
+    "Awoken Hrani"  -- 先に倒す必要ある？(実験)
 }
 
 -- ドメインベーションの敵一覧

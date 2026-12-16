@@ -58,7 +58,10 @@ M.essential_points = {
 }
 
 M.automatic_routes = {
-    book = { route="common" },
+    book = {
+	{ route="common" },
+	{ route="out", contents="Peculiar" },
+    }
 }
 
 return M

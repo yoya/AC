@@ -66,18 +66,27 @@ M.routes = {
 	{x=564,y=-284,z=0,"デュミナス・ザルカバード"},
 	{x=570,y=-275,z=-0.5,d=1},
     },
+    -- ズヴァール城から
+    pec = {
+	{x=-433.2,y=19,z=-46}, {x=-412,y=18,d=1}, {faith="balance"},
+	{x=-409,y=13,d=1}, {x=-412,y=1,d=1}, {x=-417,y=-6,d=1},
+	{x=-422,y=-12,z=-44.2,d=1}
+    }
 }
 
 M.essential_points = {
     from_jueno = {x=270.1,y=-73.3,z=-7.9}, -- 別のzoneと間違えてない？
     book = {x=204,y=-204,z=-24.2},
     unity_warp = {x=576.2,y=-264.8,z=0},
+    -- y={18.5,19.5}
+    from_zvahl = {x=-433.2,y=19,z=-46,dy=4},
 }
 
 M.automatic_routes = {
     from_jueno = { route="maw"},
     book = { route="garuda", contents="mission" },
     unity_warp = { route="trail" },
+    from_zvahl = { route="pec", contents="Peculiar" },
 }
 
 return M

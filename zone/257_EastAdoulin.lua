@@ -266,7 +266,10 @@ M.essential_points = {
 }
 
 M.automatic_routes = {
-    pck = { route="pck" },
+    pck = {
+	{ route="pck" },
+	{ route="f7rala", contents="Peculiar" },
+    },
     from_moghouse = {
 	{ route="mog2hp" },
 	{ route="mog2hp-spm", contents="LoginPoint" },
