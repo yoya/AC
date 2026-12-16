@@ -77,4 +77,10 @@ M.attack_equip = {
     },
 }
 
+M.fc_equip = {
+    left_ring = {
+	26229, -- レコリング
+    }
+}
+
 return M
