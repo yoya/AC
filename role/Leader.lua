@@ -12,6 +12,7 @@ local ac_target = require 'ac/target'
 local acprob = require 'prob'
 local pull = require 'pull'
 local ac_move = require 'ac/move'
+local contents = require 'contents'
 
 local get_mob_position = acmob.get_mob_position
 
@@ -82,7 +83,7 @@ function M.reset_move()
     end
 end
 
--- 敵を見つけてからタスクを止め始めた時刻 (os.clock)
+-- レベル上げで、敵を見つけてからタスクを止め始めた時刻 (os.clock)
 local defer_since = nil
 local DEFER_MAX_SEC = 10
 local last_idle_at = nil  -- 前に呼ばれた時刻。戦闘中は呼ばれない
@@ -101,17 +102,17 @@ function M.tick_idle(player, me)
     end
     local mob = search_target(me_pos)
     if mob ~= nil and control.attack then
-        -- 戦う敵が決まったら、自己強化より先に殴りかかる (ファーストタッチ)。
-        -- task.tick は tick の先頭で回るので、次の tick から交戦するまで
-        -- (この関数が呼ばれなくなって 2 秒後まで) タスクを送らせない。
-        -- 強化やアビで時間を使うと、戦闘の間が空く。
-        -- 掴めない敵で交戦できないまま強化が止まり続けないよう、続けて
-        -- 止めるのは DEFER_MAX_SEC まで
-        if defer_since == nil then
-            defer_since = now
-        end
-        if now - defer_since < DEFER_MAX_SEC then
-            task.defer(2)
+        -- レベル上げでは自己強化より先に殴りかかる。task.tick は tick の
+        -- 先頭で回るので、次の tick から交戦するまで (この関数が呼ばれなく
+        -- なって 2 秒後まで) タスクを送らせない。掴めない敵で交戦できない
+        -- まま強化が止まり続けないよう、続けて止めるのは DEFER_MAX_SEC まで
+        if contents.type == contents.Leveling then
+            if defer_since == nil then
+                defer_since = now
+            end
+            if now - defer_since < DEFER_MAX_SEC then
+                task.defer(2)
+            end
         end
         ac_move.want_stop()
         -- 掴めた時だけ撃つ。掴めていない <t> に /attack on を撃つと、
