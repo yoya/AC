@@ -409,8 +409,9 @@ function move_to_action(p, reverse)
 	print("sneak")
 	windower.ffxi.run(false)
 	runner.wait(1)
-	command.send('input /ma スニーク <me>')
-	runner.wait(7)
+	-- command.send('input /ma スニーク <me>')
+	acitem.use_item_include_bags(4165, 1) -- サイレントオイル
+	runner.wait(1)
     end
     if p.auto ~= nil then
 	control.auto = p.auto
