@@ -117,6 +117,9 @@ local my_song = {}
 -- 見るのは「コマンドを送った時」の値。積んだ時の値と比べると、キューで
 -- 待っている間に同じ status の曲が切れただけで「着弾した」と読んでしまう
 local pending = nil
+-- ダウルダヴラで枠を増やした曲。効果が低いので、着弾後すぐ普段の楽器で
+-- 同じ曲を歌い直して上書きする (歌い直しは枠を増やさない)
+local redo_song = nil
 
 -- 歌名(ja) => status id。res.spells の type == "BardSong" から作る。
 -- job/COR.lua の get_roll_id_by_name と同じ作り。
@@ -581,6 +584,11 @@ local function waiting_song()
     local count, min = family_state(pending.sid)
     if count > pending.count or min > pending.min then
 	my_song[pending.name] = now  -- 着弾した。歌った時刻はここで記録する
+	for _, id in ipairs(DAURDABLA_IDS) do
+	    if pending.inst == id and owned_instrument_id(KEEP_IDS) ~= nil then
+		redo_song = pending.name
+	    end
+	end
 	pending = nil
 	ac_equip.equip_item_by_priority_tree(M.attack_equip)
 	return false
@@ -662,12 +670,23 @@ local function song_tick(player)
     -- (その歌には間に合わず、効果時間だけ減る)
     clarion_tick(inst, filled)
     warn_overflow(plan, remains)
-    if not song_plan.should_sing(remains) then
-	return
+    -- ダウルダヴラで歌った曲を、普段の楽器で歌い直す。まだ載っている時だけ
+    -- (切れていたら通常の経路で歌い直すので二重に歌わない)
+    local name = nil
+    if redo_song ~= nil then
+	if (plan_remains({ redo_song })[1] or 0) > 0 then
+	    name = redo_song
+	end
+	redo_song = nil
     end
-    local name = song_plan.pick_song(plan, remains)
     if name == nil then
-	return
+	if not song_plan.should_sing(remains) then
+	    return
+	end
+	name = song_plan.pick_song(plan, remains)
+	if name == nil then
+	    return
+	end
     end
     local sid = get_song_status_by_name()[name]
     if sid ~= nil then
