@@ -280,6 +280,7 @@ M.automatic_routes = {
 	{ route="mog2hp-jeuno-port", contents="Abyssea" },
 	{ route="mog2hp-choco", contents="ChocoboRace" },
 	{ route="mog2hp-mhaura", contents="Ambus" },
+	{ route="auction", contents="Auction" },
     },
     homepoint_2_M = {
 	{ route="moghouse" },

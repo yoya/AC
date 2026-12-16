@@ -28,8 +28,9 @@ M.Sortie      = 18  -- ソーティ
 M.ChocoboRace = 19  -- チョコボレース
 M.Peculiar    = 20  -- 珍妙なモンスターを討伐せよ
 M.Chaos       = 21  -- カオス戦、エンブリオ
+M.Auction     = 22  -- オークション
 
-M.all_contents = { M.Idle, M.Leveling, M.Ambus, M.Works, M.Trove,  M.Mission, M.Abyssea, M.Garden, M.Trial, M.Raives, M.WKR, M.LoginPoint, M.Vagary, M.Synergy, M.Redeem, M.GobMys, M.UnityWanted, M.Sortie, M.ChocoboRace, M.Peculiar, M.Chaos }
+M.all_contents = { M.Idle, M.Leveling, M.Ambus, M.Works, M.Trove,  M.Mission, M.Abyssea, M.Garden, M.Trial, M.Raives, M.WKR, M.LoginPoint, M.Vagary, M.Synergy, M.Redeem, M.GobMys, M.UnityWanted, M.Sortie, M.ChocoboRace, M.Peculiar, M.Chaos, M.Auction }
 
 M.ambus   = require 'contents/ambus'
 M.trial   = require 'contents/trial'
@@ -99,6 +100,7 @@ M.name_table = {
     [M.ChocoboRace] = {'ChocoboRace', 'chocobo', 'choco', 'race'},
     [M.Peculiar]    = {'Peculiar', 'pecu', 'pec'},
     [M.Chaos]       = {'Chaos', 'cha'},
+    [M.Auction]      = {'Auction', 'auc'},
 }
 
 M.incoming_text_listener_id = nil
