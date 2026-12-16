@@ -7,7 +7,7 @@ M.routes = {
     shat = {
 	{x=420,y=20,z=19.1}, {x=400,y=16}, {a="mount"},
 	{x=373.3,y=10.6}, {x=351,y=-9.7}, {x=316.5,y=-58.1},  {a="dismount"},
-	{x=336.8,y=-59.7}, {a="f8touch"}
+	{x=336.8,y=-59.7}, {a="f8touch"},
     },
     dim = {
 	{x=420,y=20,z=19.1}, {a="mount"},
@@ -52,7 +52,7 @@ M.routes = {
     -- 指輪ワープ
     ring2dim = {
 	{x=420,y=-150,z=19.6}, {x=420,y=-144,z=19.6},
-	{target="Dimensional Portal"}, {a="touch"}
+	{target="Dimensional Portal"}, {a="touch"}, {wait=1}, {a="enter"}
     },
     maw = {
         {x=-561.1,y=640.9,z=0,desc="Cavernous Maw(アビセア扉)"}, {wait=2},

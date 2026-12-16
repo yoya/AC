@@ -4,10 +4,10 @@ local M = { id = 117 }
 
 M.routes = {
     -- D.メアリング
-    ring2dim = {
+    ring2mea = {
 	{x=270,y=340,z=35.7,desc="Dimensional Portal(醴泉島)"},
 	{x=263,y=340,z=35.2,d=1}, {wait=2},
-	{target="Dimensional Portal"}, {a="touch"}
+	{target="Dimensional Portal"}, {a="touch"}, {wait=1}, {a="enter"}
     },
     maw = {
         {x=-28.7,y=-682.3,z=46.2,desc="Cavernous Maw(アビセア扉)"}, {wait=2},
@@ -21,7 +21,7 @@ M.essential_points = {
 }
 
 M.automatic_routes = {
-    ring = { route="ring2dim" },
+    ring = { route="ring2mea" },
     from_jueno = { route="maw" },
 }
 

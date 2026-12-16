@@ -31,7 +31,7 @@ M.routes = {
     incant = { -- Incantrix
 	{x=-378,y=-820,z=-441.3},
 	{x=-361,y=-842,z=-440.3,d=1}, --  {a="f8touch"}
-	{target="Incantrix"}, {a="touch"}
+	{target="Incantrix"}, {a="touch"}, {wait=1}, {a="enter"}
     },
 }
 
