@@ -203,9 +203,10 @@ function show_item_and_bag(name, chara_data, kw)
 	for item_id, count in pairs(items) do
 	    local id = tonumber(item_id)
 	    local item = res_key_items[id]
-	    -- print(item.id, item.ja, item.category)
+	    -- {id=2789,en="Cheer: Jumbotender",ja="チャチャルンの応援：ジャボテンダー",category="Active Effects"}, の ja がなかったので回避策
+	    local item_name = item.ja or item.en
 	    if item.category == key_item_category.name and
-		string.find(item.ja, kw) ~= nil then
+		string.find(item_name, kw) ~= nil then
 		-- だいじと()をまとめた文字列に対して pad かけたいので。
 		-- あらかじめ一つの文字列にする
 		local name_with_category = string.format(
@@ -215,7 +216,7 @@ function show_item_and_bag(name, chara_data, kw)
 		io_console.printf("%s %s %s",
 				  strspacepad(name, 7),
 				  strspacepad(name_with_category, 12),
-				  item.ja)
+				  item_name)
 	    end
 	end
     end
