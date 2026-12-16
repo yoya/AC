@@ -113,17 +113,27 @@ end
 -- エンティティを掴むことがある。同名の中からターゲット可能で一番近いものを選ぶ。
 M.find_mob_by_name = function(name)
     local mob = nil
+    local mob_d2 = nil
     local count = 0
+    -- m.distance はゲームが描画中の NPC しか更新せず、ワープ後に前の場所の
+    -- 値が残る事がある (離れた同名の Waypoint が valid で距離 1.4 に見えて、
+    -- 本物より先に選ばれた)。NPC の座標は動かないので、今の位置から測る
+    local me = windower.ffxi.get_mob_by_target("me")
     for _, m in pairs(windower.ffxi.get_mob_array()) do
 	if m.name == name then
 	    count = count + 1
-	    if control.debug then
-		io_chat.printf("io/net.find_mob_by_name: %s idx:%d valid:%s dist:%.1f",
-			       name, m.index, tostring(m.valid_target),
-			       math.sqrt(m.distance))
+	    local d2 = m.distance
+	    if me ~= nil and m.x ~= nil and m.y ~= nil then
+		d2 = (m.x - me.x)^2 + (m.y - me.y)^2
 	    end
-	    if m.valid_target and (mob == nil or m.distance < mob.distance) then
+	    if control.debug then
+		io_chat.printf("io/net.find_mob_by_name: %s idx:%d valid:%s dist:%.1f (報告 %.1f)",
+			       name, m.index, tostring(m.valid_target),
+			       math.sqrt(d2), math.sqrt(m.distance))
+	    end
+	    if m.valid_target and (mob == nil or d2 < mob_d2) then
 		mob = m
+		mob_d2 = d2
 	    end
 	end
     end
