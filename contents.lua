@@ -46,8 +46,8 @@ M.sortie  = require 'contents/sortie'
 M.chocobo = require 'contents/chocobo'
 M.level   = require 'contents/level'
 M.chaos   = require 'contents/chaos'
-M.contents_table = {
 M.peculiar = require 'contents/peculiar'
+M.contents_table = {
     -- モードが必要なだけで特別な処理のないcontentsは、ここに追加しない
     [M.Leveling]    = M.level,
     [M.Ambus]       = M.ambus,
@@ -64,8 +64,8 @@ M.peculiar = require 'contents/peculiar'
     [M.Sortie]      = M.sortie,
     [M.ChocoboRace] = M.chocobo,
     [M.Chaos]       = M.chaos,
-}
     [M.Peculiar]    = M.peculiar,
+}
 for c, m in pairs(M.contents_table) do
     m.parent = M
 end
