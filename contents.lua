@@ -159,11 +159,17 @@ function M.clear_zone_override()
     refresh(false)
 end
 
+-- ac cont <name> で指定された時。指定が今と同じでも、指定された contents の
+-- contents_set を呼ぶ (contents_in は変わった時とゾーン再入場の時だけ)
 function M.set_contents(name)
     for c, names in pairs(M.name_table) do
 	for _, n in ipairs(names) do
 	    if name:lower() == n:lower() then
 		M.set_type(c)
+		local t = M.contents_table[c]
+		if t ~= nil and t.contents_set ~= nil then
+		    t.contents_set()
+		end
 		return true
 	    end
 	end

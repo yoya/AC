@@ -191,6 +191,7 @@ tick の中身、サブコマンドの実装は `AC.lua` の外に出す。新�
 `contents.lua` の `apply` / `refresh` / `set_zone_override` が一番よくできている。
 
 - `contents_in` / `contents_out` で enter / leave
+- `contents_set` は `ac cont <name>` で指定された時に、変化が無くても呼ぶ
 - 有効な間だけ `incoming_text_handler` を登録し、抜ける時に外す
 - ユーザ指定（`user_type`）とゾーン由来の上書き（`zone_override`）を分けて持ち、
   実効値は `refresh()` が決める
