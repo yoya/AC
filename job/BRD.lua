@@ -638,7 +638,29 @@ local function enemy_near(player)
     return false
 end
 
+-- クラリオンコール中で、まだ自分の歌の枠が最大まで埋まっていないか。
+-- song_tick が毎 tick 決める。この間は敵への歌 (レクイエム等) と
+-- ピアニッシモで配る歌を出さない。それらで詠唱の時間を使うと、
+-- クラリオンコールが切れるまでに枠を増やし切れない (Opaopa 12-18)
+local clarion_growing = false
+
+-- 敵に歌う曲 (main_job_prob_table の <t> の歌) が積まれていたら外す
+local function remove_enemy_songs()
+    for _, p in ipairs(M.main_job_prob_table) do
+	local c = p[3]
+	if string.find(c, "<t>", 1, true) then
+	    -- command, delay, duration, period, eachfight
+	    local t = task.new_task(c, 0, 0, 0, false)
+	    for _, level in ipairs({ task.PRIORITY_TOP, task.PRIORITY_HIGH,
+				     task.PRIORITY_MIDDLE, task.PRIORITY_LOW }) do
+		task.remove_task(level, t)
+	    end
+	end
+    end
+end
+
 local function song_tick(player)
+    clarion_growing = false
     -- 待機中と戦闘中だけ。死亡/イベント/休憩/マウント中は歌えない
     if player.status ~= pstatus.IDLE and player.status ~= pstatus.ENGAGED then
 	return
@@ -655,6 +677,10 @@ local function song_tick(player)
     local waiting = waiting_song()
     local enemy = enemy_near(player)
     local inst, plan, remains, filled = song_state(player)
+    clarion_growing = inst.clarion and filled < inst.target
+    if clarion_growing then
+	remove_enemy_songs()
+    end
     -- 歌っている間、決めた楽器が着いているかを見る (効かなかった時の着け直し)
     instrument_tick()
     if waiting then
@@ -672,7 +698,7 @@ local function song_tick(player)
     warn_overflow(plan, remains)
     -- クラリオンコール中で、まだ枠が最大まで埋まっていない。効果が切れると
     -- 増やせなくなるので、枠を増やす歌を他のタスクより先に出す
-    local growing = inst.clarion and filled < inst.target
+    local growing = clarion_growing
     -- ダウルダヴラで歌った曲を、普段の楽器で歌い直す。まだ載っている時だけ
     -- (切れていたら通常の経路で歌い直すので二重に歌わない)。
     -- 枠を増やしている間は後回しにする (歌い直しは枠を増やさない)
@@ -800,7 +826,9 @@ local function ballad_tick(player)
 	if info ~= nil and type(member.name) == "string" and
 	    (rdm or utils.table.contains(BALLAD_JOBS, info.main_job)) then
 	    -- 赤は MP が戻ったら、積んであってもまだ歌っていない分を外す
+	    -- クラリオンコールで自分の枠を増やしている間は配らない
 	    local on = player.status == pstatus.ENGAGED and
+		not clarion_growing and
 		(not rdm or (member.mpp or 100) <= BALLAD_RDM_MPP)
 	    for _, b in ipairs(BALLADS) do
 		local c = BALLAD_COMMAND..b[1].." "..member.name
