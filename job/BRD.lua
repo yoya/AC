@@ -670,10 +670,14 @@ local function song_tick(player)
     -- (その歌には間に合わず、効果時間だけ減る)
     clarion_tick(inst, filled)
     warn_overflow(plan, remains)
+    -- クラリオンコール中で、まだ枠が最大まで埋まっていない。効果が切れると
+    -- 増やせなくなるので、枠を増やす歌を他のタスクより先に出す
+    local growing = inst.clarion and filled < inst.target
     -- ダウルダヴラで歌った曲を、普段の楽器で歌い直す。まだ載っている時だけ
-    -- (切れていたら通常の経路で歌い直すので二重に歌わない)
+    -- (切れていたら通常の経路で歌い直すので二重に歌わない)。
+    -- 枠を増やしている間は後回しにする (歌い直しは枠を増やさない)
     local name = nil
-    if redo_song ~= nil then
+    if redo_song ~= nil and not growing then
 	if (plan_remains({ redo_song })[1] or 0) > 0 then
 	    name = redo_song
 	end
@@ -696,9 +700,13 @@ local function song_tick(player)
 		    at = os.time(), sent = false }
     end
     -- command, delay, duration, period, eachfight
-    task.set_task(task.PRIORITY_MIDDLE,
+    task.set_task(growing and task.PRIORITY_TOP or task.PRIORITY_MIDDLE,
 		  task.new_task(SONG_COMMAND..name, 0, SONG_DURATION,
 				SONG_PERIOD, false))
+    if growing and control.debug then
+	io_chat.printf("歌: クラリオン中 %d/%d 曲なので %s を最優先で歌う",
+		       filled, inst.target, name)
+    end
 end
 
 -- ララバイは強化ではなく敵への睡眠。残り時間の管理とは別枠で、
