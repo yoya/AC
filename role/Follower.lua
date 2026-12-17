@@ -469,10 +469,21 @@ end
 -- control.attack が変わった時だけ報せる為。毎 tick 出すと埋もれる
 local last_attack = nil
 
+-- 参戦する敵を見つけてからタスクを止め始めた時刻 (os.clock)。Leader と同じ
+local defer_since = nil
+local DEFER_MAX_SEC = 10
+local last_idle_at = nil  -- 前に呼ばれた時刻。戦闘中は呼ばれない
+
 function M.tick_idle(player, me)
     if not player then
         return
     end
+    -- しばらく呼ばれていなければ (戦闘していた)、次の敵では止め直す
+    local now = os.clock()
+    if last_idle_at ~= nil and now - last_idle_at > 3 then
+        defer_since = nil
+    end
+    last_idle_at = now
     stow_crystals()
     local me_pos = {}
     get_mob_position(me_pos, "me")
@@ -495,11 +506,21 @@ function M.tick_idle(player, me)
         enemy = search_enemy(leader, me_pos) or target_bt(leader, me_pos, "探索失敗")
     end
     if enemy ~= nil then
+        -- 参戦する敵が決まったら、強化やアビより先に殴りかかる。Leader と同じ。
+        -- 掴めない敵で強化が止まり続けないよう、続けて止めるのは
+        -- DEFER_MAX_SEC まで
+        if defer_since == nil then
+            defer_since = now
+        end
+        if now - defer_since < DEFER_MAX_SEC then
+            task.defer(2)
+        end
         -- 交戦相手が決まったら移動は敵基準にする。リーダーと敵の両方を
         -- 追うと、行き先が tick 毎に入れ替わって落ち着かない。
         is_far = false
         last_run_vec = nil
     elseif follow_leader(me_pos, leader, leader.status == pstatus.ENGAGED) then
+        defer_since = nil
         return  -- まだリーダーに追従中
     end
     if not joinable then
@@ -525,6 +546,7 @@ function M.tick_idle(player, me)
         end
         acprob.clear_prob_recast_time()
     else
+        defer_since = nil
         ac_target.clear()
     end
 end
