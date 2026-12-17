@@ -380,6 +380,30 @@ function M.action_trade(item_table)
     acitem.trade_by_item_table(mob, item_table)
 end
 
+-- 魔法を今唱えられるか。覚えていて、メインかサポが習得レベル以上で、MP が
+-- 足りて、リキャストが終わっていて、沈黙でない
+local function can_cast_spell(spell_id)
+    local spell = res.spells[spell_id]
+    local player = windower.ffxi.get_player()
+    local spells = windower.ffxi.get_spells()
+    local recasts = windower.ffxi.get_spell_recasts()
+    if spell == nil or player == nil or spells == nil or not spells[spell_id] or
+	player.vitals.mp < spell.mp_cost or
+	(recasts ~= nil and (recasts[spell_id] or 0) > 0) or
+	utils.table.contains(player.buffs or {}, 6) then  -- 沈黙
+	return false
+    end
+    for _, j in ipairs({
+	    { id = player.main_job_id, level = player.main_job_level },
+	    { id = player.sub_job_id, level = player.sub_job_level } }) do
+	local need = j.id ~= nil and spell.levels[j.id] or nil
+	if need ~= nil and (j.level or 0) >= need then
+	    return true
+	end
+    end
+    return false
+end
+
 function move_to_action(p, reverse)
     if (not reverse and p.a == "dismount") or (reverse and p.a=="mount") then
 	command.send('input /dismount')
@@ -404,8 +428,14 @@ function move_to_action(p, reverse)
 	print("invisi")
 	windower.ffxi.run(false)
 	runner.wait(1)
-	command.send('input /ma インビジ <me>')
-	runner.wait(7)
+	-- インビジの魔法を唱えられる時は唱える。使えない時は、プリズムパウダーを使う
+	if can_cast_spell(136) then
+	    command.send('input /ma インビジ <me>')
+	    runner.wait(7)
+	else
+	    acitem.use_item_include_bags(4164, 1) -- プリズムパウダー
+	    runner.wait(1)
+	end
     end
     if p.a == "invisi_cancel" then
 	print("invisi cancel")
@@ -421,27 +451,8 @@ function move_to_action(p, reverse)
 	print("sneak")
 	windower.ffxi.run(false)
 	runner.wait(1)
-	-- スニークの魔法を唱えられる時は唱える。覚えていない・レベルが足りない・
-	-- MP が足りない・リキャスト中・沈黙の時は、サイレントオイルを使う
-	local sneak = res.spells[137]
-	local player = windower.ffxi.get_player()
-	local spells = windower.ffxi.get_spells()
-	local recasts = windower.ffxi.get_spell_recasts()
-	local can_cast = false
-	if player ~= nil and spells ~= nil and spells[137] and
-	    player.vitals.mp >= sneak.mp_cost and
-	    (recasts == nil or (recasts[137] or 0) == 0) and
-	    not utils.table.contains(player.buffs or {}, 6) then  -- 沈黙
-	    for _, j in ipairs({
-		    { id = player.main_job_id, level = player.main_job_level },
-		    { id = player.sub_job_id, level = player.sub_job_level } }) do
-		local need = j.id ~= nil and sneak.levels[j.id] or nil
-		if need ~= nil and (j.level or 0) >= need then
-		    can_cast = true
-		end
-	    end
-	end
-	if can_cast then
+	-- スニークの魔法を唱えられる時は唱える。使えない時は、サイレントオイルを使う
+	if can_cast_spell(137) then
 	    command.send('input /ma スニーク <me>')
 	    runner.wait(7)
 	else
