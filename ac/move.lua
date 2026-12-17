@@ -341,19 +341,50 @@ function M.action_touch(name)
 	io_chat.errorf("ac/move.action_touch cannot target:%s", name)
 	return false
     end
-    utils.target_lockon(true) -- ロックする
-    runner.wait(0.2)
-    push_keys({"enter"})  -- 無駄打ち
-    runner.wait(0.1)
-    push_keys({"enter"})  -- 本打ち
-    --longpush_key("enter", 1.0)
-    runner.wait(0.2)
-    utils.target_lockon(false) -- ロックを外す
-    runner.wait(0.5)
-    if is_menu_gimmick(name) then
+    -- メニューが開かなかった時に原因を見られるよう、各段階の状態を覚えておく
+    local history = {}
+    local function note(label)
+	local t = windower.ffxi.get_mob_by_target("t")
+	local player = windower.ffxi.get_player()
+	table.insert(history, string.format("%s:標的=%s,ロック=%s,menu=%s",
+	    label, t and t.name or "なし",
+	    tostring(player and player.target_locked),
+	    tostring(windower.ffxi.get_info().menu_open)))
+    end
+    local tries = is_menu_gimmick(name) and 2 or 1
+    for attempt = 1, tries do
+	if attempt > 1 then
+	    -- 1 回目で開かなかった。標的を合わせ直して押し直す
+	    io_chat.warnf("ac/move.action_touch 押し直す:%s", name)
+	    mob = io_net.find_mob_by_name(name) or mob
+	    if not io_net.target_by_mob_ex(mob, function() return M.auto end) then
+		io_chat.errorf("ac/move.action_touch cannot target:%s", name)
+		return false
+	    end
+	end
+	note("掴んだ")
+	utils.target_lockon(true) -- ロックする
+	runner.wait(0.2)
+	note("ロック後")
+	push_keys({"enter"})  -- 無駄打ち
+	runner.wait(0.1)
+	note("enter1")
+	push_keys({"enter"})  -- 本打ち
+	--longpush_key("enter", 1.0)
+	runner.wait(0.2)
+	note("enter2")
+	utils.target_lockon(false) -- ロックを外す
+	runner.wait(0.5)
+	note("ロック外し後")
+	if not is_menu_gimmick(name) then
+	    return true
+	end
 	-- メニューがすぐ出ない事がある。開く前にキーを送ると空振りする
 	for _ = 1, 50 do  -- 最大 5 秒
 	    if windower.ffxi.get_info().menu_open then
+		if attempt > 1 then
+		    io_chat.warnf("ac/move.action_touch 押し直して開いた:%s", name)
+		end
 		return true
 	    end
 	    runner.wait(0.1)
@@ -370,9 +401,10 @@ function M.action_touch(name)
 		      mob.index, tostring(m and m.valid_target),
 		      player and tostring(player.status) or "?",
 		      me and me.x or 0, me and me.y or 0)
-	return false
+	io_chat.warnf("  経過: %s", table.concat(history, " | "))
+	history = {}
     end
-    return true
+    return false
 end
 
 function M.action_trade(item_table)
