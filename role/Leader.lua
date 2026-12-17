@@ -12,6 +12,7 @@ local ac_target = require 'ac/target'
 local acprob = require 'prob'
 local pull = require 'pull'
 local ac_move = require 'ac/move'
+local io_chat = require 'io/chat'
 
 local get_mob_position = acmob.get_mob_position
 
@@ -84,6 +85,7 @@ end
 
 -- 敵を見つけてからタスクを止め始めた時刻 (os.clock)
 local defer_since = nil
+local defer_expired_logged = false
 local DEFER_MAX_SEC = 10
 local last_idle_at = nil  -- 前に呼ばれた時刻。戦闘中は呼ばれない
 
@@ -92,6 +94,7 @@ function M.tick_idle(player, me)
     local now = os.clock()
     if last_idle_at ~= nil and now - last_idle_at > 3 then
         defer_since = nil
+        defer_expired_logged = false
     end
     last_idle_at = now
     local me_pos = {}
@@ -109,9 +112,17 @@ function M.tick_idle(player, me)
         -- 止めるのは DEFER_MAX_SEC まで
         if defer_since == nil then
             defer_since = now
+            if control.debug then
+                io_chat.printf("先に殴る: 敵 %s を見つけたので強化を止める dist=%.1f",
+                               tostring(mob.name), tonumber(mob.distance) and math.sqrt(mob.distance) or -1)
+            end
         end
         if now - defer_since < DEFER_MAX_SEC then
             task.defer(2)
+        elseif control.debug and not defer_expired_logged then
+            defer_expired_logged = true
+            io_chat.printf("先に殴る: %d 秒たっても交戦できないので強化を許す (%s)",
+                           DEFER_MAX_SEC, tostring(mob.name))
         end
         ac_move.want_stop()
         -- 掴めた時だけ撃つ。掴めていない <t> に /attack on を撃つと、
@@ -121,6 +132,7 @@ function M.tick_idle(player, me)
         end
     else
         defer_since = nil
+        defer_expired_logged = false
     end
     if not (mob ~= nil and control.attack) and pull.base_pos ~= nil then
         -- 敵がいなければ base_pos に戻る
