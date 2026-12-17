@@ -13,7 +13,8 @@ M.routes = {
 	{x=-101.1,y=-18.5,z=2,d=1},
 	{touch="Atmacite Refiner"}, {wait=2},
 	{keys={"down", "down", "enter"}}, {wait=1}, -- 作戦エリアへ転送
-	{keys={"right", "right", "down", "enter"}}, {wait=1}, -- アトルガン
+	--{keys={"right", "right", "down", "enter"}}, {wait=1}, -- アトルガン
+	{keys={"right", "right", "right", "enter"}}, {wait=1}, -- アトルガン
 	{keys={"down", "down", "enter"}}, {wait=1}, -- ゼオルム火山
 	{keys={"up", "enter"}} -- 支払う
     },
