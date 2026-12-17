@@ -52,7 +52,8 @@ M.routes = {
     -- 指輪ワープ
     ring2dim = {
 	{x=420,y=-150,z=19.6}, {x=420,y=-144,z=19.6},
-	{target="Dimensional Portal"}, {a="touch"}, {wait=1}, {a="enter"}
+	{target="Dimensional Portal"}, {a="touch"}, {wait=1},
+	{keys={"up", "enter"}}, -- 霊泉島
     },
     maw = {
         {x=-561.1,y=640.9,z=0,desc="Cavernous Maw(アビセア扉)"}, {wait=2},

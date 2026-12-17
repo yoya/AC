@@ -15,7 +15,8 @@ M.routes = {
     ring2dim = {
 	{x=220,y=130,z=19.6,desc="Dimensional Portal(醴泉島)"},
 	{x=220,y=137,z=19.1}, {wait=2},
-	{target="Dimensional Portal"}, {a="touch"}, {wait=1}, {a="enter"}
+	{target="Dimensional Portal"}, {a="touch"}, {wait=1},
+	{keys={"up", "enter"}}, -- 霊泉島
     },
     maw = {
 	{x=93.3,y=-579.9,z=-68.8,desc="アビセア扉"}, {wait=2},
