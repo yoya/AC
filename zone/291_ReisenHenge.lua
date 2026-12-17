@@ -21,6 +21,11 @@ M.routes = {
 	{x=621,y=-947,z=-371,d=2}, {faith="raise"},
 	{enemy_range=20}, {puller=true}
     },
+    -- Ethereal Ingress #9
+    pec = {
+	{x=-581,y=-1065,z=-417.4}, {x=-583,y=-1054,z=-417.4,d=1},
+	{faith="balance"}
+    },
     -- Ethereal Ingress
     omen = { -- Earthly Convrescence (オーメン入り口
 	{x=-390.2,y=-835.1,z=-439.8},
@@ -42,6 +47,7 @@ M.essential_points = {
     ingress = {x=-390.2,y=-835.1,z=-439.8},
     from_omen = {x=-378,y=-820,z=-441.3},
     toad_pond = {x=-440,y=-36,z=-41.4},
+    ingress_9 = {x=-581,y=-1065,z=-417.4},
 }
 
 M.automatic_routes = {
@@ -49,7 +55,8 @@ M.automatic_routes = {
     ingress_1 = { route="shift2" }, -- Shiftrix
     ingress = { route="omen" },
     from_omen = { route="incant" }, -- Incantrix
-    domain = { route="quet"}, -- Quetzalcoatl
+    domain = { route="quet" }, -- Quetzalcoatl
+    ingress_9 = { route="pec", contents="Peculiar" },
 }
 
 return M
