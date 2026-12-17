@@ -7,6 +7,7 @@ local M = {}
 local _auto_move_to, auto_move_to, contain_pos, move_to, move_to_action, move_to_action_faith, nearest_idx, stop
 
 local utils = require 'utils'
+local res = require 'resources'
 local runner = require 'runner'
 local array_reverse = utils.table.array_reverse
 
@@ -420,9 +421,33 @@ function move_to_action(p, reverse)
 	print("sneak")
 	windower.ffxi.run(false)
 	runner.wait(1)
-	-- command.send('input /ma スニーク <me>')
-	acitem.use_item_include_bags(4165, 1) -- サイレントオイル
-	runner.wait(1)
+	-- スニークの魔法を唱えられる時は唱える。覚えていない・レベルが足りない・
+	-- MP が足りない・リキャスト中・沈黙の時は、サイレントオイルを使う
+	local sneak = res.spells[137]
+	local player = windower.ffxi.get_player()
+	local spells = windower.ffxi.get_spells()
+	local recasts = windower.ffxi.get_spell_recasts()
+	local can_cast = false
+	if player ~= nil and spells ~= nil and spells[137] and
+	    player.vitals.mp >= sneak.mp_cost and
+	    (recasts == nil or (recasts[137] or 0) == 0) and
+	    not utils.table.contains(player.buffs or {}, 6) then  -- 沈黙
+	    for _, j in ipairs({
+		    { id = player.main_job_id, level = player.main_job_level },
+		    { id = player.sub_job_id, level = player.sub_job_level } }) do
+		local need = j.id ~= nil and sneak.levels[j.id] or nil
+		if need ~= nil and (j.level or 0) >= need then
+		    can_cast = true
+		end
+	    end
+	end
+	if can_cast then
+	    command.send('input /ma スニーク <me>')
+	    runner.wait(7)
+	else
+	    acitem.use_item_include_bags(4165, 1) -- サイレントオイル
+	    runner.wait(1)
+	end
     end
     if p.auto ~= nil then
 	control.auto = p.auto
