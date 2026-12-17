@@ -358,6 +358,17 @@ function M.action_touch(name)
 	    runner.wait(0.1)
 	end
 	io_chat.warnf("ac/move.action_touch menu not opened:%s", name)
+	-- 原因の切り分け用。遠くて空振りか、別のものを掴んだか、イベント中か
+	local me = windower.ffxi.get_mob_by_target("me")
+	local t = windower.ffxi.get_mob_by_target("t")
+	local m = windower.ffxi.get_mob_by_index(mob.index)
+	local player = windower.ffxi.get_player()
+	io_chat.warnf("  touch 失敗の状態: 距離=%s 標的=%s(idx:%s) 狙い idx:%d valid:%s status=%s 自位置=(%.1f,%.1f)",
+		      (me and m and m.x) and string.format("%.1f", math.sqrt((m.x - me.x)^2 + (m.y - me.y)^2)) or "?",
+		      t and t.name or "なし", t and tostring(t.index) or "-",
+		      mob.index, tostring(m and m.valid_target),
+		      player and tostring(player.status) or "?",
+		      me and me.x or 0, me and me.y or 0)
 	return false
     end
     return true
