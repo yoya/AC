@@ -6,6 +6,10 @@ local pstatus = require 'player_status'
 
 local M = {}
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     -- { 100, 120, 'input /ma ディア <t>', 3, true },
     --{ 100, 120, 'input /ma ディアII <t>', 3, true  },
@@ -24,7 +28,8 @@ M.main_job_prob_table = {
     { 100, 180, 'input /ja ハートオブソラス <me>', 0 },
     -- { 100, 600, 'input /ja 女神の聖域 <me>', 0 },
     { 10, 300, 'input /ma リレイズIV <me>', 0 },
-    { 500, 60, 'input /ma ケアル <p1>', 3 },
+    { 500, 60, 'input /ma ケアル <p1>', 3,
+      when = function(_, m) return m.hpp < 75 end },
     -- { 500, 60, 'input /ma ケアル <p2>', 3 },
     -- { 200, 60, 'input /ma ケアルII <p1>', 3 },
     { 10, 300, 'input /ma ブリンク <me>', 5},
@@ -33,8 +38,10 @@ M.main_job_prob_table = {
     --{ 10, 30, 'input /ma バニシュII <t>', 2.5 },
     --{ 10, 45, 'input /ma バニシュIII <t>', 3 },
     --{ 10, 60, 'input /ma ホーリー <t>', 3 },
-    { 10, 60, 'input /ma ホーリーII <t>', 3 },
-    { 200, 600/2, 'input /ja デヴォーション <p2>', 0 },
+    { 10, 60, 'input /ma ホーリーII <t>', 3,
+      when = function(pl) return pl.vitals.mpp >= 70 end },
+    { 200, 600/2, 'input /ja デヴォーション <p2>', 0,
+      when = function(pl, m) return m.mpp < 50 and pl.vitals.hpp >= 50 end },
 }
 
 M.sub_job_prob_table = {

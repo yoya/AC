@@ -12,6 +12,10 @@ local ac_party = require 'ac/party'
 local io_chat = require('io/chat')
 local pstatus = require 'player_status'
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     { 100, 300/2, 'input /ja ウォークライ <me>', 0 },
     -- { 60, 10, 'input /ja バーサク <me>', 0 },

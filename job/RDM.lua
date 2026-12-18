@@ -23,6 +23,10 @@ local CONVERT_RECAST_ID = 49
 local CONVERT_MP_RATE = 0.5   -- MP がこの割合以下で撃つ
 local CONVERT_HP_RATE = 0.8   -- HP↔MP が入れ替わるので、HP に余裕がある時だけ撃つ
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     { 500, 300*2, 'input /ja コンポージャー <me>', 2 },
     -- { 100, 30, 'input /ma ディスペル <t>', 3 },
@@ -47,7 +51,8 @@ M.main_job_prob_table = {
 
 M.sub_job_prob_table = {
 --[[
-    { 10, 60, 'input /ma ケアル <p1>', 3},
+    { 10, 60, 'input /ma ケアル <p1>', 3,
+      when = function(_, m) return m.hpp < 75 end },
     -- { 5, 600-60, 'input /ma アクアベール <me>', 5},
     { 100, 300, 'input /ma ブリンク <me>', 5},
     { 100, 300-10, 'input /ma リフレシュ <me>', 5},
