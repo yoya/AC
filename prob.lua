@@ -169,9 +169,14 @@ local function need_now(a, entry, player)
 	return true
     end
     if a.target == "me" then
+	-- かかっているかは player.buffs で見る。0x063 に残り時間が載らない
+	-- バフ (ブリンク・アクアベール等) は、かかっている間は必要としない
+	if not utils.table.contains(player.buffs or {}, status) then
+	    return true
+	end
 	local remains = ac_buff.self_remains(status)
 	if remains == nil or #remains == 0 then
-	    return true
+	    return false
 	end
 	return remains[1] < ENHANCE_REMAIN_SEC
     end
