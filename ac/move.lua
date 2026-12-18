@@ -435,6 +435,7 @@ local function can_cast_spell(spell_id)
     end
     return false
 end
+M.can_cast_spell = can_cast_spell
 
 function move_to_action(p, reverse)
     if (not reverse and p.a == "dismount") or (reverse and p.a=="mount") then

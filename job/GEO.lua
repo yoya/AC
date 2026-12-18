@@ -8,6 +8,8 @@ local geo_release, geo_release_with_contexte, geo_setup, inde_setup
 local role_Sorcerer = require 'role/Sorcerer'
 
 local ac_pos = require 'ac/pos'
+local ac_move = require 'ac/move'
+local role = require 'role'
 local task = require 'task'
 local pstatus = require 'player_status'
 
@@ -78,8 +80,9 @@ function geo_setup(job_rank)
     local c = 'input /ja グローリーブレイズ <me>'
     -- command, delay, duration, period, eachfight
     local t = task.new_task(c, 2, 2, 5, false)
-    task.set_task(task.PRIORITY_HIGH, t)
-    local level = task.PRIORITY_MIDDLE
+    task.set_task(task.PRIORITY_TOP, t)
+    -- 敵にジオが無い時は、強化や他の魔法より先に入れる
+    local level = task.PRIORITY_TOP
     c = 'input /ma '..GEO_geo..' <t>'
     -- command, delay, duration, period, eachfight
     t = task.new_task(c, 2, 8, 5, false)
@@ -119,6 +122,45 @@ function geo_release_with_contexte(player, pet, mob)
     end
 end
 
+-- 戦闘を始めたら、なるべく早く敵に関わる一手を入れる。敵にディア、
+-- 盾役の味方にケアル、敵にストーンの順で、使えるもの (覚えている・
+-- レベル・MP・リキャスト・沈黙) を選ぶ。GEO はディアとケアルを覚えないので、
+-- それはサポ白・赤などの時だけ。どれも使えなければ何もしない
+-- (交戦中なので battle が近づいて殴る)。敵ごとに 1 回。
+-- 敵にジオがかかっていない (羅盤が無いか、敵から 6 以上離れている) 時は、
+-- ジオを最優先で入れるので、この一手は出さない
+local OPENING_RANGE = 20  -- 魔法の届く距離
+local opened_mob_id = nil
+
+local function opening_tick(player, pet, mob)
+    if mob == nil or mob.id == opened_mob_id or
+	math.sqrt(mob.distance) > OPENING_RANGE then
+	return  -- 届かない間は待つ
+    end
+    opened_mob_id = mob.id
+    if pet == nil or ac_pos.distance(pet, mob) >= 6 then
+	return  -- ジオを入れる
+    end
+    local c = nil
+    if ac_move.can_cast_spell(23) then
+	c = 'input /ma ディア <t>'
+    else
+	local tank = role.party_tank()
+	if tank ~= nil and tank.mob.id ~= player.id and
+	    math.sqrt(tank.mob.distance) <= OPENING_RANGE and
+	    ac_move.can_cast_spell(1) then
+	    c = 'input /ma ケアル '..tank.mob.name
+	elseif ac_move.can_cast_spell(159) then
+	    c = 'input /ma ストーン <t>'
+	end
+    end
+    if c == nil then
+	return
+    end
+    -- command, delay, duration, period, eachfight
+    task.set_task(task.PRIORITY_TOP, task.new_task(c, 0, 4, 0, false))
+end
+
 function M.main_tick(player)
     local job_rank = 1  -- あとで party 情報を元に設定
     local pet = windower.ffxi.get_mob_by_target("pet")
@@ -132,6 +174,7 @@ function M.main_tick(player)
 	    end
 	end
     elseif player.status == pstatus.ENGAGED then -- 戦闘中
+	opening_tick(player, pet, mob)
 	inde_setup(job_rank)
 	if pet == nil then  -- 羅盤が無い場合
 	    geo_setup(job_rank)
