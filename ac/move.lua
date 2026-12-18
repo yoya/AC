@@ -425,11 +425,17 @@ local function can_cast_spell(spell_id)
 	utils.table.contains(player.buffs or {}, 6) then  -- 沈黙
 	return false
     end
-    for _, j in ipairs({
+    for i, j in ipairs({
 	    { id = player.main_job_id, level = player.main_job_level },
 	    { id = player.sub_job_id, level = player.sub_job_level } }) do
 	local need = j.id ~= nil and spell.levels[j.id] or nil
-	if need ~= nil and (j.level or 0) >= need then
+	-- 99 を超える値はジョブポイントのギフト (リフレシュIII・ストライII は 1200)。
+	-- メインジョブで 99 の時だけ使える。覚えているかは get_spells で確かめてある
+	if need ~= nil and need > 99 then
+	    if i == 1 and (j.level or 0) >= 99 then
+		return true
+	    end
+	elseif need ~= nil and (j.level or 0) >= need then
 	    return true
 	end
     end
