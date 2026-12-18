@@ -659,6 +659,12 @@ local function remove_enemy_songs()
     end
 end
 
+-- クラリオンコールで枠を増やしている最中か。battle/melee が、この間は
+-- WS とアビ・魔法 (prob) を積まないために見る
+function M.clarion_growing()
+    return clarion_growing
+end
+
 local function song_tick(player)
     clarion_growing = false
     -- 待機中と戦闘中だけ。死亡/イベント/休憩/マウント中は歌えない

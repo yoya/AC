@@ -34,6 +34,7 @@ local ac_party = require 'ac/party'
 local iam_leader = ac_party.iam_leader
 
 local pull = require 'pull'
+local job_BRD = require 'job/BRD'
 local pstatus = require 'player_status'
 
 M.so_long_to_get_fight_count = 0
@@ -297,11 +298,20 @@ function M.tick(player, me, mob)
 --    local dir = math.atan2(dx, dy) - 3.14/2
 --    windower.ffxi.turn(dir)
     turn_to_target("t")
-    if tick_want_ws(player, mob) then
+    -- 詩人がクラリオンコールで枠を増やしている間は、歌を最優先にするため
+    -- WS とアビ・魔法 (prob) を積まず、積んであった分も外す
+    if player.main_job == "BRD" and job_BRD.clarion_growing() then
+	actask.remove_task_ex("//ws exec")
+	for _, p in ipairs(get_send_command_prob_table(player.main_job,
+						       player.sub_job, 1)) do
+	    actask.remove_task_ex(p[3])
+	end
+    elseif tick_want_ws(player, mob) then
 	tick_request_ws()
 	return
+    else
+	tick_use_ability(player)
     end
-    tick_use_ability(player)
     tick_keep_attack()
     tick_jiggle()
     tick_point_cheer()
