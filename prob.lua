@@ -90,6 +90,47 @@ end
 -- 行に when = function(player, member) があれば、それも満たす時だけ使う
 -- (member は <pN> の時の get_party() の行)。res に無い名前や <pN>/<me>/<t> 以外の
 -- 対象は判定できないので、今まで通りサイコロで扱う
+-- 同じグループの強化は重ならず、片方しか効かない (上書きし合う)。グループの
+-- 別の status が対象にかかっている間は、その行を必要としない (後回し)。
+-- かかっている方が切れたら使う。SCH のグリモア (光/闇) は意図して切り替えて
+-- いるので入れない
+local EXCLUSIVE_GROUPS = {
+    { 36, 66, 444, 445, 446 },                  -- 分身 (ブリンク・空蝉)
+    { 119, 120, 121, 122, 123, 124, 125 },      -- ゲイン/ブースト系
+    { 100, 101, 102, 103, 104, 105 },           -- バ属性
+    { 106, 107, 108, 109, 110, 111, 112, 286 }, -- バ状態異常
+    { 94, 95, 96, 97, 98, 99, 277, 278, 279, 280, 281, 282 }, -- エン系
+    { 34, 35, 38, 173 },                        -- スパイク系
+    { 178, 179, 180, 181, 182, 183, 184, 185,
+      589, 590, 591, 592, 593, 594, 595, 596 }, -- 陣
+    { 368, 369, 370 },                          -- サンバ
+    { 56, 57 },                                 -- バーサク / ディフェンダー
+    { 353, 354 },                               -- 八双 / 星眼
+    { 420, 421 },                               -- 陽忍 / 陰忍
+    { 417, 418 },                               -- ハートオブソラス / ミゼリ
+    { 410, 411 },                               -- 剣の舞い / 扇の舞い
+}
+local exclusive_group_of = {}  -- status id => そのグループ
+for _, g in ipairs(EXCLUSIVE_GROUPS) do
+    for _, id in ipairs(g) do
+	exclusive_group_of[id] = g
+    end
+end
+
+-- status と重ならない別の強化が buffs にかかっているか
+local function exclusive_conflict(status, buffs)
+    local g = exclusive_group_of[status]
+    if g == nil then
+	return false
+    end
+    for _, id in ipairs(buffs or {}) do
+	if id ~= status and utils.table.contains(g, id) then
+	    return true
+	end
+    end
+    return false
+end
+
 local NEED_RETRY_SEC = 10  -- 積んだ後、同じ行を見直すまでの秒 (行の wait に足す)
 local need_cast_at = {}  -- "status id:敵の id" => os.time()
 local need_noted = {}    -- debug の「積む」を出した時刻
@@ -173,6 +214,15 @@ local function need_now(a, entry, player)
     local status = a.act.status
     if status == nil then
 	return true
+    end
+    if a.target == "me" and exclusive_conflict(status, player.buffs) then
+	return false
+    end
+    if member ~= nil then
+	local info = ac_party.member_table[member.id]
+	if info ~= nil and exclusive_conflict(status, info.buffs) then
+	    return false
+	end
     end
     if a.target == "me" then
 	-- かかっているかは player.buffs で見る。0x063 に残り時間が載らない
