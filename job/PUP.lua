@@ -5,6 +5,7 @@ local M = {}
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
 M.sp_abilities = { { "オーバードライヴ", pet = true }, { "ヘディーアーテフィス", pet = true } }
 
+local role = require 'role'
 local role_Melee = require 'role/Melee'
 
 -- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
@@ -12,7 +13,7 @@ local role_Melee = require 'role/Melee'
 M.prob_by_need = true
 
 M.main_job_prob_table = {
-    { 200, 1200, 'input /ja アクティベート <me>', 3, true},
+    { 200, 1200, 'input /ja アクティベート <me>', 3, true, when = role.when_no_pet },
     { 100, 60, 'input /ja 応急処置 <me>', 3,
       when = function() local pet = windower.ffxi.get_mob_by_target('pet') return pet ~= nil and pet.hpp < 50 end },
     { 1000, 20, 'input /pet ディプロイ <t>', 3, true },

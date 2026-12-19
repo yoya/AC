@@ -176,6 +176,10 @@ function M.when_pet()
     return windower.ffxi.get_mob_by_target("pet") ~= nil
 end
 
+function M.when_no_pet()
+    return windower.ffxi.get_mob_by_target("pet") == nil
+end
+
 -- 対象 (member が nil なら自分) に、ids のどれかがかかっているか
 local function has_any(player, member, ids)
     local buffs

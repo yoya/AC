@@ -16,7 +16,7 @@ local pstatus = require 'player_status'
 M.prob_by_need = true
 
 M.main_job_prob_table = {
-    { 10, 60*20, 'input /ja コールワイバーン <me>', 2 },
+    { 10, 60*20, 'input /ja コールワイバーン <me>', 2, when = role.when_no_pet },
     { 10, 60*1, 'input /ja ジャンプ <t>', 2 },
     { 10, 60*1.5, 'input /ja スピリットリンク <me>', 2, when = role.when_pet },
     { 10, 60*2, 'input /ja ハイジャンプ <t>', 2 },
