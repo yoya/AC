@@ -7,6 +7,9 @@ local pstatus = require 'player_status'
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { "女神の祝福", "女神の羽衣" }
+
 -- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
 -- status の無い行は when で使う条件を書く
 M.prob_by_need = true

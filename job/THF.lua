@@ -2,6 +2,9 @@
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { "絶対回避", "ラーセニー" }
+
 local role_Melee = require 'role/Melee'
 local task = require 'task'
 local pstatus = require 'player_status'

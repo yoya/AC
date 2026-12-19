@@ -1,6 +1,9 @@
 -- 風水士
 
 local M = {}
+
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む  -- ボルスターは dothebest_main が羅盤より先に使う
+M.sp_abilities = { "ワイデンコンパス" }
 -- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
 -- あるので、先に local で宣言しておく (グローバルにしない)
 local geo_release, geo_release_with_contexte, geo_setup, inde_setup

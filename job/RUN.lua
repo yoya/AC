@@ -2,6 +2,9 @@
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { "E.スフォルツォ", "オディリックサブタ" }
+
 M.main_job_prob_table = {
     { 50, 60, 'input /ja ビベイシャス <me>', 0 },
     { 100, 30, 'input /ja スルポール <me>', 0 },

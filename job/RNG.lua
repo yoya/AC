@@ -1,6 +1,9 @@
 -- 狩人
 
 local M = {}
+
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { "イーグルアイ", "オーバーキル" }
 -- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
 -- あるので、先に local で宣言しておく (グローバルにしない)
 local invoke_shoot

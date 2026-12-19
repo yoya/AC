@@ -1,6 +1,9 @@
 -- 忍者
 
 local M = {}
+
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む  -- 微塵がくれは自分が戦闘不能になるので入れない
+M.sp_abilities = { "身影" }
 -- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
 -- あるので、先に local で宣言しておく (グローバルにしない)
 local invoke_ninjutsu, toolbag_proc

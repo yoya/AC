@@ -2,6 +2,9 @@
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { { "アストラルフロウ", pet = true }, "アストラルパッセージ" }
+
 --- local SMN_summon_head = "input /pet 神獣の帰還 <me>; wait 3; "
 --- local SMN_summon_tail = "; wait 3; input /pet 神獣の帰還 <me>"
 local SMN_summon_head = ""

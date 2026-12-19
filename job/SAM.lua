@@ -2,6 +2,9 @@
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { "明鏡止水", "八重霞" }
+
 local role_Melee = require 'role/Melee'
 
 -- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。

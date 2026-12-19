@@ -7,6 +7,9 @@ local pstatus = require 'player_status'
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む  -- カペルエミサリウスは敵対心を移す相手を選ぶ必要があるので入れない
+M.sp_abilities = { "連環計" }
+
 local enhance = 'input /ja 令狸執鼠の章 <me>; wait 1; input /ja 女神降臨の章 <me>; wait 1'
 
 

@@ -39,7 +39,7 @@ end
 
 function M.dothebest_main(player)
     local level = task.PRIORITY_HIGH
-    local ja_list = { "ソールエンスレーブ", "ディアボリクアイ",
+    local ja_list = { "ソールエンスレーヴ", "ディアボリクアイ",
 		      "ラストリゾート", "暗黒", "ブラッドウェポン" }
     for i, ja_name in ipairs(ja_list) do
 	local c = "input /ja "..ja_name.." <me>"

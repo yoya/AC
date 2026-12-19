@@ -269,6 +269,43 @@ function M.set_chaos_equip()
     end
 end
 
+-- SP アビ (2H)。ジョブの M.sp_abilities = { "名前", { "名前", pet = true }, ... } を、
+-- 覚えていてリキャストが空いている時だけ積む。<t> の SP は ac_ability.usable
+-- の判定を通らないので、ここで確かめないと待ち中に送り続ける。対象は res の
+-- targets (敵なら <t>、それ以外は <me>)。pet = true はペットがいる時だけ
+local sp_by_ja = nil
+local function queue_sp_abilities(job_obj)
+    if job_obj == nil or job_obj.sp_abilities == nil then
+	return
+    end
+    if sp_by_ja == nil then
+	sp_by_ja = {}
+	for _, a in pairs(res.job_abilities) do
+	    if a.ja ~= nil then
+		sp_by_ja[a.ja] = a
+	    end
+	end
+    end
+    local abilities = windower.ffxi.get_abilities()
+    local recasts = windower.ffxi.get_ability_recasts()
+    if abilities == nil or abilities.job_abilities == nil or recasts == nil then
+	return
+    end
+    for _, e in ipairs(job_obj.sp_abilities) do
+	local name = type(e) == "table" and e[1] or e
+	local a = sp_by_ja[name]
+	if a ~= nil and utils.table.contains(abilities.job_abilities, a.id) and
+	    recasts[a.recast_id] == 0 and
+	    (type(e) ~= "table" or not e.pet or
+	     windower.ffxi.get_mob_by_target("pet") ~= nil) then
+	    local target = a.targets == 32 and "<t>" or "<me>"
+	    -- command, delay, duration, period, eachfight
+	    task.set_task(task.PRIORITY_HIGH,
+			  task.new_task("input /ja "..name.." "..target, 0, 2, 10, false))
+	end
+    end
+end
+
 -- 本気出す
 function M.dothebest(player)
         local zone_id = windower.ffxi.get_info().zone
@@ -285,6 +322,7 @@ function M.dothebest(player)
     if dothebest_main ~= nil then
 	dothebest_main(player)
     end
+    queue_sp_abilities(main_job)
 end
 
 -- ジョブ固有の表示 (ac show <name> → job/XXX.lua の M.show_<name>)。

@@ -18,6 +18,9 @@ local incoming_text = require 'incoming/text'
 
 local M = {}
 
+-- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
+M.sp_abilities = { "連続魔", "スタイミー" }
+
 -- コンバート。res/job_abilities.lua [83] コンバート (recast_id=49)
 local CONVERT_ABILITY_ID = 83
 local CONVERT_RECAST_ID = 49
