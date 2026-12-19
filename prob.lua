@@ -113,7 +113,7 @@ local function lookup(kind, name)
     end
     if kind == "ma" or kind == "nin" then
 	return spell_by_ja[name]
-    elseif kind == "ja" then
+    elseif kind == "ja" or kind == "pet" then
 	return ability_by_ja[name]
     end
     return nil
@@ -132,7 +132,8 @@ local function need_action(c)
     if act == nil then
 	return nil
     end
-    return { act = act, is_spell = (kind ~= "ja"), target = target }
+    return { act = act, is_spell = (kind == "ma" or kind == "nin"),
+	     is_pet = (kind == "pet"), target = target }
 end
 
 -- 今使えるか (覚えている・レベル・MP/TP・リキャスト・沈黙/アムネジア)
@@ -140,10 +141,14 @@ local function need_ready(a, player)
     if a.is_spell then
 	return ac_move.can_cast_spell(a.act.id)
     end
+    if a.is_pet and windower.ffxi.get_mob_by_target("pet") == nil then
+	return false  -- ペットへの指示はペットがいる時だけ
+    end
     local abilities = windower.ffxi.get_abilities()
     local recasts = windower.ffxi.get_ability_recasts()
+    -- ペットへの指示が get_abilities に載るかは分からないので、習得は見ない
     if abilities == nil or abilities.job_abilities == nil or recasts == nil or
-	not utils.table.contains(abilities.job_abilities, a.act.id) or
+	(not a.is_pet and not utils.table.contains(abilities.job_abilities, a.act.id)) or
 	(recasts[a.act.recast_id] or 1) > 0 or
 	utils.table.contains(player.buffs or {}, 16) or  -- アムネジア
 	player.vitals.tp < (a.act.tp_cost or 0) then

@@ -130,6 +130,128 @@ function M.blink_when(player)
     return task.idle()
 end
 
+-- prob の行の when (prob.lua の send_command_need) に使う条件。
+-- when(player, member): member は <pN> の時の get_party() の行、<me> と <t> では nil
+
+-- MP に余裕がある (急がない魔法に使う)
+function M.when_mp(player)
+    return (player.vitals.mpp or 0) >= 50
+end
+
+-- MP が減っている (アスピル等)
+function M.when_low_mp(player)
+    return (player.vitals.mpp or 100) < 50
+end
+
+-- 自分の HP が減っている
+function M.when_self_hurt(player)
+    return (player.vitals.hpp or 100) < 75
+end
+
+-- 対象のメンバーが戦闘不能
+function M.when_dead(_, member)
+    return member ~= nil and member.hpp == 0
+end
+
+-- 対象のメンバーの HP がかなり減っている (ケアルV/VI 等)
+function M.when_badly_hurt(_, member)
+    return member ~= nil and member.hpp > 0 and member.hpp < 40
+end
+
+-- パーティの 3 人以上の HP が 70% 未満 (ケアルガ等)
+function M.when_party_hurt()
+    local party = windower.ffxi.get_party()
+    local n = 0
+    for i = 0, 5 do
+	local m = party and party["p"..i]
+	if m ~= nil and m.hpp > 0 and m.hpp < 70 then
+	    n = n + 1
+	end
+    end
+    return n >= 3
+end
+
+-- ペットがいる
+function M.when_pet()
+    return windower.ffxi.get_mob_by_target("pet") ~= nil
+end
+
+-- 対象 (member が nil なら自分) に、ids のどれかがかかっているか
+local function has_any(player, member, ids)
+    local buffs
+    if member == nil then
+	buffs = player.buffs
+    else
+	local info = member.id ~= nil and ac_party.member_table[member.id] or nil
+	buffs = info ~= nil and info.buffs or nil
+    end
+    for _, id in ipairs(buffs or {}) do
+	if utils.table.contains(ids, id) then
+	    return true
+	end
+    end
+    return false
+end
+
+-- 状態異常を治す魔法と、治す status id
+local STATUS_CURES = {
+    { "ストナ", { 7 } },               -- 石化
+    { "カーズナ", { 9, 15, 20 } },     -- 呪い・死の宣告
+    { "パラナ", { 4 } },               -- 麻痺
+    { "サイレナ", { 6 } },             -- 静寂
+    { "ウィルナ", { 8, 31 } },         -- 病気
+    { "ブライナ", { 5 } },             -- 暗闇
+    { "ポイゾナ", { 3 } },             -- 毒
+    -- イレースで消せる弱体 (重さ・スロウ・アドル・属性DoT・ディア/バイオ・
+    -- 能力値ダウン・各種ダウン・レクイエム・エレジー)
+    { "イレース", { 12, 13, 21, 128, 129, 130, 131, 132, 133, 134, 135,
+		    136, 137, 138, 139, 140, 141, 142, 144, 145, 146, 147,
+		    148, 149, 167, 174, 175, 192, 194 } },
+}
+
+-- 自分と p1〜p5 に、状態異常を治す行を作る。prob の表に足して使う
+function M.status_cure_rows(prob)
+    local rows = {}
+    for _, cure in ipairs(STATUS_CURES) do
+	local name, ids = cure[1], cure[2]
+	for _, t in ipairs({ "me", "p1", "p2", "p3", "p4", "p5" }) do
+	    table.insert(rows, { prob, 5, "input /ma "..name.." <"..t..">", 3,
+				 when = function(player, member)
+				     return has_any(player, member, ids)
+				 end })
+	end
+    end
+    return rows
+end
+
+-- p1〜p5 の戦闘不能に、name の魔法をかける行を作る (アレイズ・レイズIII)
+function M.raise_rows(prob, name)
+    local rows = {}
+    for i = 1, 5 do
+	table.insert(rows, { prob, 30, "input /ma "..name.." <p"..i..">", 8,
+			     when = M.when_dead })
+    end
+    return rows
+end
+
+-- p1〜p5 の HP がかなり減った時に、name の魔法をかける行を作る (ケアルV/VI)
+function M.heal_rows(prob, name)
+    local rows = {}
+    for i = 1, 5 do
+	table.insert(rows, { prob, 5, "input /ma "..name.." <p"..i..">", 3,
+			     when = M.when_badly_hurt })
+    end
+    return rows
+end
+
+-- rows を tbl の末尾に足す
+function M.append_rows(tbl, rows)
+    for _, r in ipairs(rows) do
+	table.insert(tbl, r)
+    end
+    return tbl
+end
+
 function M.tick(player)
 end
 
