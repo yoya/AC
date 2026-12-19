@@ -86,6 +86,7 @@ end
 --   status あり <pN> : 0x076 で無いか、自分がかけた時刻から見積もった残りが 10 秒を切った
 --   status あり <t>  : 今の敵にまだかけていないか、かけてから効果時間が過ぎた
 --   status なし      : 行の when が true (無ければ常に必要。リキャストが空けば使う)
+-- 行に stack = N があれば、<me> の同じ status が N 個になるまで重ねる (ルーン)
 -- 行に when = function(player, member) があれば、それも満たす時だけ使う
 -- (member は <pN> の時の get_party() の行)。res に無い名前や <pN>/<me>/<t> 以外の
 -- 対象は判定できないので、今まで通りサイコロで扱う
@@ -178,6 +179,17 @@ local function need_now(a, entry, player)
 	-- バフ (ブリンク・アクアベール等) は、かかっている間は必要としない
 	if not utils.table.contains(player.buffs or {}, status) then
 	    return true
+	end
+	if entry.stack ~= nil then
+	    local n = 0
+	    for _, id in ipairs(player.buffs or {}) do
+		if id == status then
+		    n = n + 1
+		end
+	    end
+	    if n < entry.stack then
+		return true
+	    end
 	end
 	local remains = ac_buff.self_remains(status)
 	if remains == nil or #remains == 0 then

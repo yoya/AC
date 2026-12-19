@@ -1,6 +1,7 @@
 -- 魔導剣士
 
 local role = require 'role'
+local role_Sorcerer = require 'role/Sorcerer'
 
 local M = {}
 
@@ -11,9 +12,31 @@ M.sp_abilities = { "E.スフォルツォ", "オディリックサブタ" }
 -- status の無い行は when で使う条件を書く
 M.prob_by_need = true
 
+-- ルーンは敵の弱点の属性に合わせる。弱点は role/Sorcerer の weak_magic_table
+-- (敵の名前 => 弱点の精霊魔法名)。分からない敵は今まで通りスルポール (雷)。
+-- 3 つまで重ねる (prob の stack)。別の属性のルーンが残っていても、
+-- 新しいルーンが古いものから押し出す
+local RUNE_BY_WEAK = {
+    ['ファイア'] = 'イグニス', ['ブリザド'] = 'ゲールス', ['エアロ'] = 'フラブラ',
+    ['ストーン'] = 'テッルス', ['サンダー'] = 'スルポール', ['ウォータ'] = 'ウンダ',
+}
+local RUNE_DEFAULT = 'スルポール'
+
+local function rune_for_target()
+    local mob = windower.ffxi.get_mob_by_target("t")
+    local weak = mob ~= nil and role_Sorcerer.weak_magic_table[mob.name] or nil
+    return weak ~= nil and RUNE_BY_WEAK[weak[1]] or RUNE_DEFAULT
+end
+
+local function rune_row(name)
+    return { 100, 30, 'input /ja '..name..' <me>', 0, stack = 3,
+	     when = function() return rune_for_target() == name end }
+end
+
 M.main_job_prob_table = {
     { 50, 60, 'input /ja ビベイシャス <me>', 0 },
-    { 100, 30, 'input /ja スルポール <me>', 0 },
+    rune_row('イグニス'), rune_row('ゲールス'), rune_row('フラブラ'),
+    rune_row('テッルス'), rune_row('スルポール'), rune_row('ウンダ'),
     { 100, 60, 'input /ja ヴァリエンス <me>', 0 },
     { 50, 300, 'input /ja ソードプレイ <me>', 0 },
     { 50, 300, 'input /ja バットゥタ <me>', 0 },
@@ -51,7 +74,6 @@ M.attack_equip = {
 
 -- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
 role.append_rows(M.main_job_prob_table, {
-    { 50, 30, 'input /ja ルックス <me>', 0 },
     { 50, 60, 'input /ja ヴァレション <me>', 0 },
     { 50, 60, 'input /ja フルーグ <me>', 0 },
     { 50, 60, 'input /ja リエモン <me>', 0 },
