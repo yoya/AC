@@ -108,9 +108,29 @@ local function note_wait(cmd, reason)
     end
 end
 
+-- 最初のアクションが敵 (<t>) 向けの /ja・/pet なのに、今 <t> が無い (敵を倒した直後など)。
+-- 送ると「コマンドでエラーがあったようです」になる
+local function no_target(cmd)
+    local first = string.match(cmd, "^[^;]+")
+    if first == nil or not string.match(first, "^%s*input%s+/[jp][ae]t?%s+.-%s+<t>%s*$") then
+	return false
+    end
+    local t = windower.ffxi.get_mob_by_target('t')
+    return t == nil or not t.valid_target or t.hpp == 0
+end
+
 -- cmd を今送ってよいか。判定対象の JA が含まれなければ常に true。
 -- sleep しない (即時)。tick から呼んでよい
 function M.usable(cmd)
+    if no_target(cmd) then
+	note_wait(cmd, "<t> なし")
+	return false
+    end
+    -- ペットへの指示は、ペットがいなければ送らない (竜剣でワイバーンが消えた後など)
+    if string.match(cmd, "^%s*input%s+/pet%s") and windower.ffxi.get_mob_by_target('pet') == nil then
+	note_wait(cmd, "ペットなし")
+	return false
+    end
     local targets = {}
     for _, j in ipairs(M.parse_ja(cmd)) do
 	local a = self_ability(j)
