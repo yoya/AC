@@ -272,7 +272,8 @@ end
 -- SP アビ (2H)。ジョブの M.sp_abilities = { "名前", { "名前", pet = true }, ... } を、
 -- 覚えていてリキャストが空いている時だけ積む。<t> の SP は ac_ability.usable
 -- の判定を通らないので、ここで確かめないと待ち中に送り続ける。対象は res の
--- targets (敵なら <t>、それ以外は <me>)。pet = true はペットがいる時だけ
+-- targets (敵なら <t>、それ以外は <me>)。pet = true はペットがいる時だけ、
+-- when = 関数 は、それが true を返す時だけ
 local sp_by_ja = nil
 local function queue_sp_abilities(job_obj)
     if job_obj == nil or job_obj.sp_abilities == nil then
@@ -297,7 +298,8 @@ local function queue_sp_abilities(job_obj)
 	if a ~= nil and utils.table.contains(abilities.job_abilities, a.id) and
 	    recasts[a.recast_id] == 0 and
 	    (type(e) ~= "table" or not e.pet or
-	     windower.ffxi.get_mob_by_target("pet") ~= nil) then
+	     windower.ffxi.get_mob_by_target("pet") ~= nil) and
+	    (type(e) ~= "table" or e.when == nil or e.when()) then
 	    local target = a.targets == 32 and "<t>" or "<me>"
 	    -- command, delay, duration, period, eachfight
 	    task.set_task(task.PRIORITY_HIGH,

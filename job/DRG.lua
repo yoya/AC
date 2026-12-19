@@ -5,7 +5,13 @@ local role = require 'role'
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
-M.sp_abilities = { { "竜剣", pet = true }, "フライハイ" }
+-- 竜剣はワイバーンを取り込んで消すので、すぐ呼び直せる時 (コールワイバーンの
+-- リキャスト recast_id=163 が空いている時) だけ使う
+local function call_wyvern_ready()
+    local recasts = windower.ffxi.get_ability_recasts()
+    return recasts ~= nil and recasts[163] == 0
+end
+M.sp_abilities = { { "竜剣", pet = true, when = call_wyvern_ready }, "フライハイ" }
 
 local actask = require 'task'
 local ac_equip = require 'ac/equip'
