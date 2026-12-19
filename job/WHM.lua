@@ -2,6 +2,7 @@
 
 local role_Healer = require 'role/Healer'
 local task = require 'task'
+local role = require 'role'
 local pstatus = require 'player_status'
 
 local M = {}
@@ -32,7 +33,8 @@ M.main_job_prob_table = {
       when = function(_, m) return m.hpp < 75 end },
     -- { 500, 60, 'input /ma ケアル <p2>', 3 },
     -- { 200, 60, 'input /ma ケアルII <p1>', 3 },
-    { 10, 300, 'input /ma ブリンク <me>', 5},
+    { 10, 300, 'input /ma ブリンク <me>', 5,
+      when = role.blink_when },
     -- 神聖魔法スキル上げ
     --{ 10, 15, 'input /ma バニシュ <t>', 2 },
     --{ 10, 30, 'input /ma バニシュII <t>', 2.5 },
@@ -46,7 +48,8 @@ M.main_job_prob_table = {
 
 M.sub_job_prob_table = {
     { 5, 600-60, 'input /ma アクアベール <me>', 7},
-    { 5, 300-30, 'input /ma ブリンク <me>', 7},
+    { 5, 300-30, 'input /ma ブリンク <me>', 7,
+      when = role.blink_when },
     { 100, 120-30, 'input /ma ヘイスト <p1>', 6 },
 }
 

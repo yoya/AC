@@ -427,6 +427,24 @@ end
 -- task を通さずに送ったコマンド (role/Healer のケアル等) の後、sec 秒は
 -- 次のタスクを送らない。詠唱中に次の魔法を送ると失敗する。
 -- busy() も真になるので、その間は戦闘中の移動も止まる (battle/melee)
+-- 他にする事が無いか。送った後の待ち (busy) が終わっていて、積んであるタスクが
+-- どれも再使用待ちの最中 (今は送れない) なら true。get_task と同じ見方
+function M.idle()
+    if M.busy() then
+	return false
+    end
+    local now = os.clock()
+    for level = PRIORITY_FIRST, PRIORITY_LAST do
+	for _, t in ipairs(task_table[level]) do
+	    local p = task_period_table[t.command]
+	    if p == nil or p.time <= now then
+		return false
+	    end
+	end
+    end
+    return true
+end
+
 function M.hold(sec)
     local t = os.clock() + sec
     if t > tick_next_time then

@@ -2,6 +2,7 @@
 
 local utils = require 'utils'
 local task = require 'task'
+local role = require 'role'
 local role_Healer = require 'role/Healer'
 local role_Melee = require 'role/Melee'
 local role_Sorcerer = require 'role/Sorcerer'
@@ -46,7 +47,8 @@ M.main_job_prob_table = {
     { 100, 180, 'input /ma ヘイストII <p3>', 3 },
     { 100, 60*4-20, 'input /ma ファランクスII <p1>', 3 },
     { 5, 600, 'input /ma アクアベール <me>', 5},
-    { 5, 300, 'input /ma ブリンク <me>', 5},
+    { 5, 300, 'input /ma ブリンク <me>', 5,
+      when = role.blink_when },
 }
 
 M.sub_job_prob_table = {
@@ -54,7 +56,8 @@ M.sub_job_prob_table = {
     { 10, 60, 'input /ma ケアル <p1>', 3,
       when = function(_, m) return m.hpp < 75 end },
     -- { 5, 600-60, 'input /ma アクアベール <me>', 5},
-    { 100, 300, 'input /ma ブリンク <me>', 5},
+    { 100, 300, 'input /ma ブリンク <me>', 5,
+      when = role.blink_when },
     { 100, 300-10, 'input /ma リフレシュ <me>', 5},
     { 100, 300-10, 'input /ma リフレシュ <p2>', 5},
     -- { 500, 120, 'input /ma ディアII <t>', 4, true },

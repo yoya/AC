@@ -4,6 +4,7 @@ local M = {}
 
 local utils = require("utils")
 local ac_party = require("ac/party")
+local task = require("task")
 
 local tank_jobs = { "PLD", "RUN", "WAR", "SAM", "DNC" }
 local skill_chain_jobs = { "WAR", "MNK", "DRK", "SAM", "DRG", "THF", "RNG", "NIN", "DNC", "COR" }
@@ -117,6 +118,16 @@ function M.party_tank()
 	end
     end
     return best
+end
+
+-- ブリンクを唱えてよいか (prob の行の when)。パーティの盾役 (party_tank) でなく、
+-- 他にする事が無い時だけ。かかっているかは prob が player.buffs で見る
+function M.blink_when(player)
+    local tank = M.party_tank()
+    if tank ~= nil and tank.mob.id == player.id then
+	return false
+    end
+    return task.idle()
 end
 
 function M.tick(player)
