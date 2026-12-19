@@ -110,7 +110,7 @@ M.attack_equip = {
 
 -- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
 role.append_rows(M.main_job_prob_table, {
-    { 50, 60, 'input /ja ためる <me>', 0 },
+    { 50, 60, 'input /ja ためる <me>', 0, status = 45 },
     { 50, 60, 'input /ja 無想無念 <me>', 0 },
     { 50, 30, 'input /ja 気孔弾 <t>', 0 },
 })

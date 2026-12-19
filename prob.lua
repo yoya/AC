@@ -86,6 +86,7 @@ end
 --   status あり <pN> : 0x076 で無いか、自分がかけた時刻から見積もった残りが 10 秒を切った
 --   status あり <t>  : 今の敵にまだかけていないか、かけてから効果時間が過ぎた
 --   status なし      : 行の when が true (無ければ常に必要。リキャストが空けば使う)
+-- 行に status = id があれば、res に status が無い JA (ためる等) もその status で見る
 -- 行に stack = N があれば、<me> の同じ status が N 個になるまで重ねる (ルーン)
 -- 行に when = function(player, member) があれば、それも満たす時だけ使う
 -- (member は <pN> の時の get_party() の行)。res に無い名前や <pN>/<me>/<t> 以外の
@@ -105,7 +106,7 @@ local EXCLUSIVE_GROUPS = {
       589, 590, 591, 592, 593, 594, 595, 596 }, -- 陣
     { 368, 369, 370 },                          -- サンバ
     { 56, 57 },                                 -- バーサク / ディフェンダー
-    { 68, 460 },                                -- ウォークライ / ブラッドレイジ
+    { 45, 615, 68, 460 },                       -- ためる / ウォークライ / ブラッドレイジ
     { 353, 354 },                               -- 八双 / 星眼
     { 420, 421 },                               -- 陽忍 / 陰忍
     { 417, 418 },                               -- ハートオブソラス / ミゼリ
@@ -212,7 +213,7 @@ local function need_now(a, entry, player)
     if entry.when ~= nil and not entry.when(player, member) then
 	return false
     end
-    local status = a.act.status
+    local status = entry.status or a.act.status
     if status == nil then
 	return true
     end
@@ -312,7 +313,7 @@ local function send_command_need(table)
 		task.set_task(prob_level(p_c[1]), task.new_task(c, 0, t, 0, f))
 		-- 次に見直すまで。status のある行は判定で止まるので短く、
 		-- status の無い行 (when や敵への攻撃) は行の再使用秒を使う
-		local wait = a.act.status ~= nil and (t + NEED_RETRY_SEC) or p_c[2]
+		local wait = (p_c.status or a.act.status) ~= nil and (t + NEED_RETRY_SEC) or p_c[2]
 		M.prob_recast_time[c] = { os.time() + wait, f }
 		if control.debug and os.time() - (need_noted[c] or 0) >= 10 then
 		    need_noted[c] = os.time()
