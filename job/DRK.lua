@@ -1,10 +1,16 @@
 -- 暗黒騎士
 
+local role = require 'role'
+
 local M = {}
 
 local role_Melee = require 'role/Melee'
 local task = require 'task'
 local role_Sorcerer = require 'role/Sorcerer'
+
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
 
 M.main_job_prob_table = {
     { 100, 180-30, 'input /ma エンダークII <me>', 3 },
@@ -109,6 +115,14 @@ M.chaos_equip = {
 	21651, -- ヘルヘイム D288
     },
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja アルケインサークル <me>', 0 },
+    { 50, 30, 'input /ja ウェポンバッシュ <t>', 0 },
+    { 50, 30, 'input /ja アルケインクレスト <t>', 0 },
+    { 50, 60, 'input /ma アブゾアトリ <t>', 3, when = role.when_mp },
+})
 
 return M
 

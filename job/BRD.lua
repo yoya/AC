@@ -18,6 +18,10 @@ local ac_equip = require 'ac/equip'
 local song_plan = require 'job/song_plan'
 local control = require 'control'
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     -- { 100, 60, 'input /ma 魔法のフィナーレ <t>', 8, true },
     -- { 200, 120, 'input /ma 修羅のエレジー <t>', 8, true },

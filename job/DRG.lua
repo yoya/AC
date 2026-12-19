@@ -1,5 +1,7 @@
 -- 竜騎士
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
@@ -8,6 +10,10 @@ M.sp_abilities = { { "竜剣", pet = true }, "フライハイ" }
 local actask = require 'task'
 local ac_equip = require 'ac/equip'
 local pstatus = require 'player_status'
+
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
 
 M.main_job_prob_table = {
     { 10, 60*20, 'input /ja コールワイバーン <me>', 2 },
@@ -71,5 +77,12 @@ M.attack_equip = {
 	26181, -- シーリチリング
     }
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja エンシェントサークル <me>', 0 },
+    { 50, 30, 'input /pet スマイトブレス <t>', 0 },
+    { 100, 30, 'input /pet レストアブレス <me>', 0, when = role.when_party_hurt },
+})
 
 return M

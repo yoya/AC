@@ -33,6 +33,10 @@ local JA_EFFECT_WAIT_SEC = 2
 -- WS を送ってから構えが来るまで待つ上限。来なければ 1 回だけ送り直す
 local WS_START_WAIT_SEC = 1
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     { 10, 300, 'input /ja ぬすむ <t>', 0 },
     { 10, 300, 'input /ja かすめとる <t>', 0 },
@@ -403,5 +407,11 @@ function M.incoming_text_handler(text)
     --if string.contains(text, "インビンシブル") ~= false then
     --end
 end
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 10, 300, 'input /ja ぶんどる <t>', 0 },
+    { 50, 60, 'input /ja アサシンチャージ <me>', 0 },
+})
 
 return M

@@ -1,5 +1,7 @@
 -- 戦士
 
+local role = require 'role'
+
 local M = {}
 -- このファイルの中だけで使う関数。定義 (function 名前) より前で使う所が
 -- あるので、先に local で宣言しておく (グローバルにしない)
@@ -198,5 +200,10 @@ M.chaos_equip = {
 	21651, -- ヘルヘイム D288
     },
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja ウォリアーチャージ <me>', 0 },
+})
 
 return M

@@ -1,5 +1,7 @@
 -- 侍
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
@@ -88,5 +90,14 @@ M.chaos_equip = {
 	21983, -- 草薙剣 D292
     },
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja 心眼 <me>', 0 },
+    { 50, 30, 'input /ja 峰打ち <t>', 0 },
+    { 50, 30, 'input /ja 破魔の刃 <t>', 0 },
+    { 50, 60, 'input /ja 葉隠 <me>', 0 },
+    { 50, 60, 'input /ja 護摩の守護円 <me>', 0 },
+})
 
 return M

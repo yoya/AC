@@ -1,5 +1,7 @@
 -- 忍者
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む  -- 微塵がくれは自分が戦闘不能になるので入れない
@@ -11,6 +13,10 @@ local invoke_ninjutsu, toolbag_proc
 local role_Melee = require 'role/Melee'
 local acitem = require 'item'
 local task = require 'task'
+
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
 
 M.main_job_prob_table = {
     { 100, 60*10, 'input /ja 陰忍 <me>', 2 },
@@ -156,5 +162,10 @@ M.attack_equip = {
 	28428, -- セールフィベルト+1
     },
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja 一隻眼 <me>', 0 },
+})
 
 return M

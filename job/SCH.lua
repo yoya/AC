@@ -5,6 +5,8 @@ local role_Healer = require 'role/Healer'
 local role_Sorcerer = require 'role/Sorcerer'
 local pstatus = require 'player_status'
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む  -- カペルエミサリウスは敵対心を移す相手を選ぶ必要があるので入れない
@@ -12,6 +14,10 @@ M.sp_abilities = { "連環計" }
 
 local enhance = 'input /ja 令狸執鼠の章 <me>; wait 1; input /ja 女神降臨の章 <me>; wait 1'
 
+
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
 
 M.main_job_prob_table = {
     { 100, 120*2, 'input /ma 鼓舞激励の策 <me>', 10 },
@@ -71,5 +77,11 @@ M.fc_equip = {
 	26229, -- レコリング
     }
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja 大悟徹底 <me>', 0 },
+    { 50, 60, 'input /ma 熱波の陣II <me>', 4 },
+})
 
 return M

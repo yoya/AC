@@ -1,5 +1,7 @@
 -- コルセア
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
@@ -23,6 +25,10 @@ local pstatus = require 'player_status'
 
 local split_multi = utils.string.split_multi
 local phantom_roll_table = ac_data.phantom_roll_table
+
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
 
 M.main_job_prob_table = {
     { 100, 60*10/2, 'input /ja クルケッドカード <me>', 3 }, -- 駄目元で
@@ -707,5 +713,10 @@ M.roll_equip = {
 
 print(incoming_text, incoming_text.addListener)
 M.listener_id = incoming_text.add_listener("ロール", M.incoming_text_handler)
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja トリプルショット <me>', 0 },
+})
 
 return M

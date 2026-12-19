@@ -478,4 +478,20 @@ M.fc_equip = {
     }
 }
 
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja サボトゥール <me>', 0 },
+    { 50, 60, 'input /ja クイックマジック <me>', 0 },
+    { 50, 30, 'input /ma スロウII <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma パライズII <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma アドルII <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma ブラインII <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma グラビデII <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma イナンデーション <t>', 3, when = role.when_mp },
+    { 10, 60, 'input /ma ディスペル <t>', 3, when = role.when_mp },
+    { 50, 60, 'input /ma リジェネII <me>', 4 },
+    { 50, 60, 'input /ma プロテスV <me>', 5 },
+    { 50, 60, 'input /ma シェルV <me>', 5 },
+})
+
 return M

@@ -1,5 +1,7 @@
 -- 召喚士
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
@@ -45,5 +47,11 @@ M.attack_equip = {
 	26183, -- スティキニリング
     },
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja アポジー <me>', 0, when = role.when_pet, by_need = true },
+    { 50, 60, 'input /ja マナシード <me>', 0, when = role.when_pet, by_need = true },
+})
 
 return M

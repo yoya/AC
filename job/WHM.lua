@@ -96,4 +96,27 @@ M.fc_equip = {
     }
 }
 
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 500, 10, 'input /ma ケアルガIV <me>', 4, when = role.when_party_hurt },
+    { 500, 10, 'input /ma ケアルガIII <me>', 4, when = role.when_party_hurt },
+    { 500, 10, 'input /ma ケアルガII <me>', 4, when = role.when_party_hurt },
+    { 500, 10, 'input /ma ケアルガ <me>', 4, when = role.when_party_hurt },
+    { 100, 30, 'input /ja マーター <p1>', 0, when = function(pl, m) return m.hpp > 0 and m.hpp < 30 and (pl.vitals.hpp or 0) >= 75 end },
+    { 50, 60, 'input /ma プロテアV <me>', 5 },
+    { 50, 60, 'input /ma シェルラV <me>', 5 },
+    { 50, 60, 'input /ma オースピス <me>', 5 },
+    { 50, 60, 'input /ja 女神の聖域 <me>', 0 },
+    { 50, 30, 'input /ma パライズ <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma スロウ <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma サイレス <t>', 3, when = role.when_mp },
+    { 50, 30, 'input /ma ディアII <t>', 3, when = role.when_mp },
+    { 10, 60, 'input /ma バニシュII <t>', 3, when = role.when_mp },
+})
+role.append_rows(M.main_job_prob_table, role.status_cure_rows(500))
+role.append_rows(M.main_job_prob_table, role.raise_rows(500, "アレイズ"))
+role.append_rows(M.main_job_prob_table, role.raise_rows(500, "レイズIII"))
+role.append_rows(M.main_job_prob_table, role.heal_rows(500, "ケアルVI"))
+role.append_rows(M.main_job_prob_table, role.heal_rows(500, "ケアルV"))
+
 return M

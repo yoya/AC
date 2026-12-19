@@ -7,9 +7,14 @@ M.sp_abilities = { { "オーバードライヴ", pet = true }, { "ヘディー�
 
 local role_Melee = require 'role/Melee'
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     { 200, 1200, 'input /ja アクティベート <me>', 3, true},
-    { 100, 60, 'input /ja 応急処置 <me>', 3 },
+    { 100, 60, 'input /ja 応急処置 <me>', 3,
+      when = function() local pet = windower.ffxi.get_mob_by_target('pet') return pet ~= nil and pet.hpp < 50 end },
     { 1000, 20, 'input /pet ディプロイ <t>', 3, true },
     { 500, 300, 'input /ja クールダウン <me>', 3 },
     { 200, 90, 'input /pet ファイアマニューバ <me>', 3 },

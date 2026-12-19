@@ -1,5 +1,7 @@
 -- ナイト
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
@@ -11,13 +13,18 @@ local role_Healer = require 'role/Healer'
 local pstatus = require 'player_status'
 local ac_ability = require 'ac/ability'
 
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
     { 200, 45, 'input /ma フラッシュ <t>', 1 },
     -- { 100, 60, 'input /ma ホーリーII <t>', 2 },
     { 100, 180, 'input /ma リアクト <me>', 4 },
     { 100, 300-10, 'input /ma クルセード <me>', 4 },
-    { 40, 60, 'input /ma ケアルIII <me>', 3 },
+    { 40, 60, 'input /ma ケアルIII <me>', 3, when = role.when_self_hurt },
     { 100, 180, 'input /ja ランパート <me>; wait 1; input /ja マジェスティ <me>; wait 1; input /ma ケアルIII <me>', 7 },
+    { 100, 180-10, 'input /ma エンライトII <me>', 3 },
     { 100, 180-10, 'input /ma エンライト <me>', 3 },
     { 100, 600, 'input /ja フィールティ <me>', 0 },
     { 100, 300, 'input /ja センチネル <me>', 0 },
@@ -82,5 +89,15 @@ M.fc_equip = {
 	26229, -- レコリング
     }
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja ホーリーサークル <me>', 0 },
+    { 50, 30, 'input /ja シールドバッシュ <t>', 0 },
+    { 50, 60, 'input /ja シバルリー <me>', 0, when = function(pl) return (pl.vitals.mpp or 100) < 50 and pl.vitals.tp >= 1000 end },
+    { 50, 60, 'input /ja 神聖の印 <me>', 0 },
+    { 50, 60, 'input /ma プロテスV <me>', 5 },
+    { 50, 60, 'input /ma シェルIV <me>', 5 },
+})
 
 return M

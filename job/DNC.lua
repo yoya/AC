@@ -1,5 +1,7 @@
 -- 踊り子
 
+local role = require 'role'
+
 local M = {}
 
 -- SP アビ (2H)。dothebest (job.lua) が、使える時だけ積む
@@ -9,9 +11,24 @@ local role_Healer = require 'role/Healer'
 local role_Melee = require 'role/Melee'
 local actask = require 'task'
 
+-- サンバはどれか 1 つしかかからず、上書きし合う。必要な時に使う判定だと
+-- 交互にかけ続けるので、どのサンバもかかっていない時だけ使う
+local function no_samba(player)
+    for _, id in ipairs(player.buffs or {}) do
+	if id == 368 or id == 369 or id == 370 then
+	    return false
+	end
+    end
+    return true
+end
+
+-- prob の行を、サイコロでなく必要な時に使う (prob.lua の send_command_need)。
+-- status の無い行は when で使う条件を書く
+M.prob_by_need = true
+
 M.main_job_prob_table = {
-    {50, 90, 'input /ja ヘイストサンバ <me>', 0 },
-    {50, 90, 'input /ja ドレインサンバII <me>', 0 },
+    {50, 90, 'input /ja ヘイストサンバ <me>', 0, when = no_samba },
+    {50, 90, 'input /ja ドレインサンバII <me>', 0, when = no_samba },
     {100, 60, 'input /ja B.フラリッシュ <me>', 0 },
     {100, 90, 'input /ja C.フラリッシュ <me>', 0 },
     {100, 90, 'input /ja S.フラリッシュ <me>', 0 },
@@ -22,8 +39,8 @@ M.main_job_prob_table = {
 }
 
 M.sub_job_prob_table = {
-    {50, 90, 'input /ja ヘイストサンバ <me>', 0 },
-    {50, 90, 'input /ja ドレインサンバII <me>', 0 },
+    {50, 90, 'input /ja ヘイストサンバ <me>', 0, when = no_samba },
+    {50, 90, 'input /ja ドレインサンバII <me>', 0, when = no_samba },
 }
 
 function M.main_tick(player)
@@ -104,5 +121,12 @@ M.chaos_equip = {
 	21587,-- ンプガンドリング D117
     },
 }
+
+-- 未使用だった JA・魔法 (アイテムを消費しないもの) を足す。表の並びが優先順
+role.append_rows(M.main_job_prob_table, {
+    { 50, 60, 'input /ja プレスト <me>', 0 },
+    { 50, 30, 'input /ja スタッターステップ <t>', 0 },
+    { 100, 30, 'input /ja ディバインワルツII <me>', 0, when = role.when_party_hurt },
+})
 
 return M
