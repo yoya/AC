@@ -169,10 +169,32 @@ local function opening_tick(player, pet, mob)
     task.set_task(task.PRIORITY_TOP, task.new_task(c, 0, 4, 0, false))
 end
 
+-- 羅盤の有無で使えなくなったタスクを外す。積んだ時と送る時で羅盤の有無が
+-- 変わると「羅盤を設置していない/設置しているため、そのコマンドは使えません」
+-- になる (Upaupa 12-19: フルサークルの後にサークルエンリッチ等、ジオフレイルで
+-- 羅盤が出た後に dothebest が積んだジオトーパー)
+local GEO_SPELLS = { "ジオフレイル", "ジオトーパー", "ジオウィルト", "ジオフェイド" }
+local LUOPAN_ABILITIES = { "サークルエンリッチ", "エンデュアエマネイト", "デマテリアライズ",
+			   "フルサークル", "レイディアルアルカナ", "メンドハレイション",
+			   "ライフサイクル" }
+
+local function remove_stale_tasks(pet)
+    if pet ~= nil then
+	for _, name in ipairs(GEO_SPELLS) do
+	    task.remove_task_ex('input /ma '..name..' <t>')
+	end
+    else
+	for _, name in ipairs(LUOPAN_ABILITIES) do
+	    task.remove_task_ex('input /ja '..name..' <me>')
+	end
+    end
+end
+
 function M.main_tick(player)
     local job_rank = 1  -- あとで party 情報を元に設定
     local pet = windower.ffxi.get_mob_by_target("pet")
     local mob = windower.ffxi.get_mob_by_target("t")
+    remove_stale_tasks(pet)
     if player.status == pstatus.IDLE then -- 待機中
 	if pet ~= nil and mob ~= nil then
 	    -- 遠く離れたラバンは解除する
