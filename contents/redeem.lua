@@ -14,6 +14,7 @@ local ac_char = require("ac/char")
 local acitem = require 'item'
 local incoming_text = require 'incoming/text'
 local pstatus = require 'player_status'
+local control = require 'control'
 
 function M.tick(player)
 end
@@ -52,6 +53,9 @@ end
 -- 西アドゥリンの tick が Defliaa まで連れて行って売り、「all売却 end」で
 -- 次の行き先を決める
 local ACHERON_SHIELD = 12385  -- sparks で買う物
+-- 1 個の値段 (addons/sparks/map.lua の Cost)。これより少ないとガルカへ
+-- 行っても買えず、無駄に往復する
+local ACHERON_SHIELD_COST = 2755
 local function run_to_defliaa()
     local me = windower.ffxi.get_mob_by_target("me")
     --windower.ffxi.run(24 - me.x, -120 - me.y)
@@ -136,12 +140,23 @@ function M.incoming_text_handler(text)
 	M.eminence_point_redeem_enable = true -- まだ交換できるので戻す
     elseif string.contains(text, "all売却 end") then
 	utils.target_lockon(false)  -- ロックオンしてたら外す
-	print("what???? > emi, uni:",
-	      M.eminence_point_redeem_enable,
-	      M.unity_point_redeem_enable)
-	if M.eminence_point_redeem_enable and eminence_point > 1000 then
-	    command.send("ac move def2emi")
+	local dest
+	if M.eminence_point_redeem_enable and
+	    eminence_point >= ACHERON_SHIELD_COST then
+	    dest = "def2emi"
 	elseif M.unity_point_redeem_enable and unity_point > 9 then
+	    dest = "def2nuna"
+	else
+	    dest = "mog"
+	end
+	if control.debug then
+	    io_chat.printf("売却後の行き先: %s (EMI %s %s, UNI %s %s)", dest,
+			   tostring(M.eminence_point_redeem_enable), eminence_point,
+			   tostring(M.unity_point_redeem_enable), unity_point)
+	end
+	if dest == "def2emi" then
+	    command.send("ac move def2emi")
+	elseif dest == "def2nuna" then
 	    command.send("ac move def2nuna")
 	else
 	    -- モグハウスに行く
