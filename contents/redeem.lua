@@ -88,6 +88,10 @@ local function go_to_defliaa()
 	    if player.status == pstatus.IDLE then
 		run_to_defliaa()
 	    end
+	    if control.debug then
+		io_chat.printf("Defliaa へ: x=%.1f y=%.1f (%d/%d)",
+			       me.x, me.y, i, GO_DEFLIAA_RETRY)
+	    end
 	    runner.wait(0.5)
 	end
 	io_chat.warn("Defliaa へ着かなかった (x が 25.5 を超えない)")
