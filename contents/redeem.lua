@@ -56,10 +56,12 @@ local ACHERON_SHIELD = 12385  -- sparks で買う物
 -- 1 個の値段 (addons/sparks/map.lua の Cost)。これより少ないとガルカへ
 -- 行っても買えず、無駄に往復する
 local ACHERON_SHIELD_COST = 2755
+-- 向かう先は、tick が引き継ぐ線 (x > 25.5) より先の点にする。線の手前
+-- (x=24) を目指していた時は、越えると向きが反転して x=24 の辺りを行き来し、
+-- 線に届かない事があった (Paupan 12-21)。(33,-121) は def2emi のルート上の点
 local function run_to_defliaa()
     local me = windower.ffxi.get_mob_by_target("me")
-    --windower.ffxi.run(24 - me.x, -120 - me.y)
-    windower.ffxi.run(24 - me.x, -121 - me.y)  --XXX
+    windower.ffxi.run(33 - me.x, -121 - me.y)
 end
 
 -- run を 1 回出すだけだと、たまに動かず立ち尽くす。sparks は最後の購入の

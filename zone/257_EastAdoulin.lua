@@ -316,7 +316,7 @@ M.automatic_routes = {
     homepoint_1 = { route="ionis-hp" },
     sun_square = { route="bayld" }, -- ベヤルド交換
     moghouse_in = {
-	{ route="house2garden", contents={"Leveling", "Abyssea"},
+	{ route="house2garden", contents={"Leveling", "Abyssea", "Sortie"},
 	  zone_from=-280},
 	-- {  route="logout", contents={"Redeem"}, },
     }
