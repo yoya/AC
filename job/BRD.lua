@@ -774,13 +774,15 @@ end
 -- MP が BALLAD_RDM_MPP % 以下の時だけ配る
 local BALLAD_JOBS = { "SCH", "SMN", "BLM", "WHM", "GEO" }
 local BALLAD_RDM_MPP = 50
--- 多すぎたので、同じ相手に同じ曲は 15 分に 1 回
-local BALLAD_PERIOD = 15*60
 local BALLADS = {  -- 歌名, 覚えるレベル (res/spells.lua)
     { "魔道士のバラードIII", 85 },
     { "魔道士のバラードII", 55 },
     { "栄光の凱旋マーチ", 60 },
 }
+local BALLAD_PERIOD = 120  -- 歌の効果時間 (装備・楽器の延長は見ない)
+-- 範囲の強化歌を全部かけ終え、どれも残りがこれ (秒) 以上ある時だけ配る。
+-- 配っている間に範囲の歌が切れかけないよう、余裕のある時に回す
+local BALLAD_SPARE_SEC = 180
 -- ピアニッシモ (2秒待ち) + 歌唱 8秒に、ピアニッシモのリキャストが
 -- 明けるまでの余裕を足したもの。task はこの間だけ次のコマンドを止める
 local BALLAD_DURATION = 16
@@ -827,8 +829,23 @@ end
 
 task.add_command_handler(BALLAD_COMMAND, ballad_sent)
 
+-- 範囲の強化歌がすべて乗っていて、一番短い残りも BALLAD_SPARE_SEC 以上か
+local function area_songs_spare(player)
+    local _, plan, remains = song_state(player)
+    if plan == nil or #plan == 0 then
+	return false
+    end
+    for i = 1, #plan do
+	if (remains[i] or 0) < BALLAD_SPARE_SEC then
+	    return false
+	end
+    end
+    return true
+end
+
 local function ballad_tick(player)
     local party = windower.ffxi.get_party()
+    local spare = nil  -- 配る相手がいる時だけ調べる
     for i = 1, 5 do  -- ピアニッシモはパーティメンバーにしか使えない
 	local member = party["p"..i]
 	local info = member ~= nil and member.id ~= nil and
@@ -838,8 +855,12 @@ local function ballad_tick(player)
 	    (rdm or utils.table.contains(BALLAD_JOBS, info.main_job)) then
 	    -- 赤は MP が戻ったら、積んであってもまだ歌っていない分を外す
 	    -- クラリオンコールで自分の枠を増やしている間は配らない
+	    -- 範囲の強化歌に余裕が無い間は配らない (積んであっても外す)
+	    if spare == nil then
+		spare = area_songs_spare(player)
+	    end
 	    local on = player.status == pstatus.ENGAGED and
-		not clarion_growing and
+		not clarion_growing and spare and
 		(not rdm or (member.mpp or 100) <= BALLAD_RDM_MPP)
 	    for _, b in ipairs(BALLADS) do
 		local c = BALLAD_COMMAND..b[1].." "..member.name
