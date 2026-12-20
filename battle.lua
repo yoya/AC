@@ -131,29 +131,45 @@ function M.reactive_tick(player)
     local id = attacker_id
     -- 試すのは1回だけ。掴めなくても、次に殴られた時にまた来る
     attacker_id = nil
-    if not control.reactive or player.status ~= pstatus.IDLE or
-	os.time() - attacked_time > REACTIVE_SEC then
+    -- 反撃しなかった理由 (ac debug on の時だけ出す)
+    local function skip(reason, mob)
+	if control.debug then
+	    io_chat.printf("反撃しない: %s (%s)", reason, mob ~= nil and mob.name or tostring(id))
+	end
 	return false
+    end
+    if not control.reactive then
+	return skip("reactive off")
+    end
+    if player.status ~= pstatus.IDLE then
+	-- 交戦中は毎回ここに来るので出さない
+	if player.status == pstatus.ENGAGED then
+	    return false
+	end
+	return skip("status="..tostring(player.status))
+    end
+    if os.time() - attacked_time > REACTIVE_SEC then
+	return skip("攻撃から"..REACTIVE_SEC.."秒過ぎた")
     end
     local mob = windower.ffxi.get_mob_by_id(id)
     if not acmob.is_mob_attackable(mob) then
-	return false
+	return skip("攻撃できない相手", mob)
     end
     -- mob.distance は距離の2乗
     if math.sqrt(mob.distance) > control.enemy_range then
-	return false
+	return skip(string.format("遠い %.1f > %d", math.sqrt(mob.distance), control.enemy_range), mob)
     end
     -- 手で別のものを <t> に合わせている時は、その操作を邪魔しない
     local t = windower.ffxi.get_mob_by_target("t")
     if t ~= nil and t.id ~= mob.id then
-	return false
+	return skip("<t> が別 ("..tostring(t.name)..")", mob)
     end
     if not ac_target.want(mob) then
-	return false
+	return skip("掴めない", mob)
     end
     -- 詠唱中などで送れなければ反撃しない。次に殴られた時にまた来る
     if not ac_target.send_attack('input /attack <t>', mob) then
-	return false
+	return skip("/attack を送れない", mob)
     end
     if control.debug then
 	io_chat.info("反撃: "..mob.name)
