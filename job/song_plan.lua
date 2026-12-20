@@ -249,8 +249,19 @@ function M.plan_remains(plan, status_of, remains_of, sung_at, lacking)
     return out
 end
 
--- 歌い始めるか。plan_remains の戻り値を渡す
-function M.should_sing(remains)
+-- 歌い始めるか。plan_remains の戻り値を渡す。
+--  protect : 普段の楽器の本数を超えて枠を持っている (クラリオンコールで増やした
+--            枠が残っている) か。1曲でも切れると枠が減って戻らないので、
+--            1曲でも EXPIRE_SOON_ALL を切ったら歌い始める
+function M.should_sing(remains, protect)
+    if protect then
+	for _, r in ipairs(remains) do
+	    if r < M.EXPIRE_SOON_ALL then
+		return true
+	    end
+	end
+	return false
+    end
     local soon = 0
     local soon_all = 0
     for _, r in ipairs(remains) do

@@ -688,6 +688,10 @@ local function song_tick(player)
     local enemy = enemy_near(player)
     local inst, plan, remains, filled = song_state(player)
     clarion_growing = inst.clarion and filled < inst.target
+    -- クラリオンコールで増やした枠が、効果が切れた後も残っている。
+    -- 枠は効果時間中に歌い直せば減らないが、1曲でも切らすと戻らない。
+    -- その間は敵がいなくても、早めに最優先で歌い直す
+    local protecting = not inst.clarion and filled > inst.keep_cap
     if clarion_growing then
 	remove_enemy_songs()
     end
@@ -699,7 +703,7 @@ local function song_tick(player)
     -- 周囲に敵がいない間は歌わない。街に立っているだけで歌い続けない為。
     -- 着弾待ちより後に見る。歌い終わる前に敵が居なくなっても、その歌の
     -- 着弾は記録しないと status を共有する曲の対応が狂う
-    if not enemy then
+    if not enemy and not protecting then
 	return
     end
     -- 枠を増やせるなら歌う前に使う。歌の着弾を待っている間は使わない
@@ -720,7 +724,7 @@ local function song_tick(player)
 	redo_song = nil
     end
     if name == nil then
-	if not song_plan.should_sing(remains) then
+	if not song_plan.should_sing(remains, protecting) then
 	    return
 	end
 	name = song_plan.pick_song(plan, remains)
@@ -736,12 +740,20 @@ local function song_tick(player)
 		    at = os.time(), sent = false }
     end
     -- command, delay, duration, period, eachfight
-    task.set_task(growing and task.PRIORITY_TOP or task.PRIORITY_MIDDLE,
+    if protecting then
+	remove_enemy_songs()  -- 枠を守る歌より先に敵への歌を出さない
+    end
+    task.set_task((growing or protecting) and task.PRIORITY_TOP
+		      or task.PRIORITY_MIDDLE,
 		  task.new_task(SONG_COMMAND..name, 0, SONG_DURATION,
 				SONG_PERIOD, false))
     if growing and control.debug then
 	io_chat.printf("歌: クラリオン中 %d/%d 曲なので %s を最優先で歌う",
 		       filled, inst.target, name)
+    end
+    if protecting and control.debug then
+	io_chat.printf("歌: 増やした枠 %d/%d 曲を守るので %s を最優先で歌う",
+		       filled, inst.keep_cap, name)
     end
 end
 

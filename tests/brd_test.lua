@@ -187,6 +187,8 @@ do
     check("境界: 60 秒ちょうどが1曲", song_plan.should_sing({300, 300, 60}), false)
     check("境界: 120 秒ちょうどが2曲", song_plan.should_sing({300, 120, 120}), false)
     check("未掛かりが1曲", song_plan.should_sing({300, 300, 0}), true)
+    check("枠を守る: 1曲だけ 119 秒", song_plan.should_sing({300, 300, 300, 119}, true), true)
+    check("枠を守る: 全曲 120 秒", song_plan.should_sing({120, 120, 120, 120}, true), false)
 end
 
 print("=== pick_song: 未掛かりは優先順、歌い直しは切れかけ順")
