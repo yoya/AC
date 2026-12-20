@@ -780,6 +780,9 @@ local BALLADS = {  -- 歌名, 覚えるレベル (res/spells.lua)
     { "栄光の凱旋マーチ", 60 },
 }
 local BALLAD_PERIOD = 120  -- 歌の効果時間 (装備・楽器の延長は見ない)
+-- ミラクルチアーを持っている時の間隔。効果時間が長いので 15 分に 1 回
+local BALLAD_PERIOD_MIRACLE = 15*60
+local MIRACLE_CHEER_IDS = { 22249 }  -- ミラクルチアー (KEEP_IDS の先頭と同じ)
 -- 範囲の強化歌を全部かけ終え、どれも残りがこれ (秒) 以上ある時だけ配る。
 -- 配っている間に範囲の歌が切れかけないよう、余裕のある時に回す
 local BALLAD_SPARE_SEC = 180
@@ -845,6 +848,8 @@ end
 
 local function ballad_tick(player)
     local party = windower.ffxi.get_party()
+    local period = owned_instrument_id(MIRACLE_CHEER_IDS) ~= nil and
+	BALLAD_PERIOD_MIRACLE or BALLAD_PERIOD
     local spare = nil  -- 配る相手がいる時だけ調べる
     for i = 1, 5 do  -- ピアニッシモはパーティメンバーにしか使えない
 	local member = party["p"..i]
@@ -877,7 +882,7 @@ local function ballad_tick(player)
 	    for _, b in ipairs(BALLADS) do
 		local c = BALLAD_COMMAND..b[1].." "..member.name
 		-- command, delay, duration, period, eachfight
-		local t = task.new_task(c, 0, BALLAD_DURATION, BALLAD_PERIOD, false)
+		local t = task.new_task(c, 0, BALLAD_DURATION, period, false)
 		local sid = status_of[b[1]]
 		local have = sid ~= nil and
 		    ac_party.member_buff_count(member.id, sid) or nil
