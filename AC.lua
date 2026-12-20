@@ -562,6 +562,12 @@ function tick_serial()
 	if ac_move.auto then  -- automove 中
 	    pull.base_pos = {x=0, y=0, z=0}
 	    get_mob_position(pull.base_pos, "me")  -- start pos を更新
+	    -- 絡まれたら (殴られたら) その敵と交戦する。交戦すると ac/move の
+	    -- wait_battle_over が走るのを止め、交戦が終わって次に絡まれて
+	    -- いなければ移動を再開する。マウント中は戦えないので除く
+	    if player.status == pstatus.IDLE and not warp_waiting() then
+		timed("reactive", battle.reactive_tick, player)
+	    end
 	elseif warp_waiting() then
 	    -- ワープの待ち中は新しい敵を探して戦わない
 	else -- automove 中は敵を探索して戦ったり、所定の位置に戻ったりしない
