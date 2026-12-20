@@ -862,11 +862,27 @@ local function ballad_tick(player)
 	    local on = player.status == pstatus.ENGAGED and
 		not clarion_growing and spare and
 		(not rdm or (member.mpp or 100) <= BALLAD_RDM_MPP)
+	    -- 相手にもう乗っている family は歌わない。0x076 で分かるのは本数
+	    -- だけなので、配る曲 (覚えている分) の本数と比べる。バラード II/III
+	    -- は同じ family なので 2 本、マーチは範囲の歌と同じ曲なので 1 本。
+	    -- 0x076 がまだ届いていない (nil) 時は、これまで通り period で歌う
+	    local status_of = get_song_status_by_name()
+	    local need = {}
+	    for _, b in ipairs(BALLADS) do
+		local sid = status_of[b[1]]
+		if sid ~= nil and player.main_job_level >= b[2] then
+		    need[sid] = (need[sid] or 0) + 1
+		end
+	    end
 	    for _, b in ipairs(BALLADS) do
 		local c = BALLAD_COMMAND..b[1].." "..member.name
 		-- command, delay, duration, period, eachfight
 		local t = task.new_task(c, 0, BALLAD_DURATION, BALLAD_PERIOD, false)
-		if on and player.main_job_level >= b[2] then
+		local sid = status_of[b[1]]
+		local have = sid ~= nil and
+		    ac_party.member_buff_count(member.id, sid) or nil
+		local covered = have ~= nil and have >= (need[sid] or 1)
+		if on and not covered and player.main_job_level >= b[2] then
 		    task.set_task(task.PRIORITY_LOW, t)
 		else
 		    task.remove_task(task.PRIORITY_LOW, t)
