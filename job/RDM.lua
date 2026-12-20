@@ -310,18 +310,20 @@ function M.main_tick(player)
 	M.invoke_magick_debuff(player, 'ディストラIII', false, 5, 84)
 	M.invoke_magick_debuff(player, 'フラズルIII', false, 5, 90)
     end
-    for id, info in pairs(ac_party.member_table) do
-	if utils.table.contains({"BLM", "WHM", "PLD", "RUN", "GEO"}, info.main_job) then
-	    local level = task.PRIORITY_LOW
-	    if type(info.target) == 'string' then
-		local c = 'input /ma リフレシュIII <'..info.target..'>'
-		-- command, delay, duration, period, eachfight
-		local t = task.new_task(c, 1, 5, 120, false)
-		task.set_task(level, t)
-	    else
-		-- io_chat.error("job/RDM: info.target", info.target)
-	    end
-
+    -- MP を使うジョブにリフレシュIII。<pN> は PT の並びから決める。
+    -- 以前は member_table の target を見ていたが、どこでも設定されて
+    -- おらず (呼ばれない関数の中だけで入れていた)、一度も唱えていなかった
+    local party = windower.ffxi.get_party()
+    for i = 1, 5 do
+	local member = party["p"..i]
+	local info = member ~= nil and member.id ~= nil and
+	    ac_party.member_table[member.id] or nil
+	if info ~= nil and member.mob ~= nil and
+	    utils.table.contains({"BLM", "WHM", "PLD", "RUN", "GEO"}, info.main_job) then
+	    local c = 'input /ma リフレシュIII <p'..i..'>'
+	    -- command, delay, duration, period, eachfight
+	    local t = task.new_task(c, 1, 5, 120, false)
+	    task.set_task(task.PRIORITY_LOW, t)
 	end
     end
 end
