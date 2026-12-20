@@ -181,23 +181,43 @@ local function engaged()
     return p ~= nil and p.status == pstatus.ENGAGED
 end
 
--- 移動中に交戦したら (反撃の /attack など)、走るのをやめて戦闘に任せ、
--- 交戦が終わってから移動を続ける。以前は交戦しても走り続けていた。
+-- PT メンバー (自分以外) の誰かが交戦中か。見えている (近くにいる) メンバーだけ
+local function party_engaged()
+    local party = windower.ffxi.get_party()
+    for i = 1, 5 do
+	local member = party and party["p"..i]
+	if member ~= nil and member.mob ~= nil and member.mob.status == pstatus.ENGAGED then
+	    return true
+	end
+    end
+    return false
+end
+
+-- 自分か PT の誰かが戦っているか
+local function fighting()
+    return engaged() or party_engaged()
+end
+M.fighting = fighting
+
+-- 移動中に自分か PT の誰かが交戦したら、走るのをやめて戦闘に任せ、
+-- 全員の交戦が終わってから移動を続ける。自分が交戦していない間は、
+-- AC.lua の待機処理 (battle.party_fight_tick) が PT の敵と交戦しに行く。
 -- 戦った時は true。戦闘不能になった時や、移動が止められた時は false と理由
 local function wait_battle_over()
-    if not engaged() then
+    if not fighting() then
 	return true, nil
     end
-    io_chat.info("move: 交戦したので移動を止める")
+    io_chat.info(engaged() and "move: 交戦したので移動を止める"
+		 or "move: PT が交戦したので移動を止める")
     windower.ffxi.run(false)
     M.battle_paused = true
     repeat
-	runner.wait_until(function() return not M.auto or not engaged() end,
+	runner.wait_until(function() return not M.auto or not fighting() end,
 			  BATTLE_MAX_SEC, 0.5)
 	if M.auto then
 	    runner.wait(BATTLE_RESUME_SEC)  -- 続けて絡まれたら、また待つ
 	end
-    until not M.auto or not engaged()
+    until not M.auto or not fighting()
     M.battle_paused = false
     local p = windower.ffxi.get_player()
     if p ~= nil and p.status == pstatus.DEAD then
@@ -516,6 +536,13 @@ function move_to_action(p, reverse)
     if p.faith ~= nil then
 	move_to_action_faith(p.faith)
     end
+    if p.heal ~= nil then
+	if p.heal then
+	    command.send('input /heal on')
+	else
+	    command.send('input /heal off')
+	end
+    end
     if p.keys ~= nil then
 	push_keys(p.keys)
     end
@@ -746,7 +773,7 @@ function move_to(route, route_table, next_route, reverse)
                 -- 地形に引っかかって 0.5 まで近づけないと永久に回るので時間で打ち切る
                 local move_deadline = os.time() + 60
                 while (distance(current_pos(), dpos) > 0.5 and M.auto) do
-		    if engaged() then
+		    if fighting() then
 			local ok, reason = wait_battle_over()
 			if not ok then
 			    io_chat.infof("move: %sので移動をやめる", reason)

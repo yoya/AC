@@ -565,8 +565,11 @@ function tick_serial()
 	    -- 絡まれたら (殴られたら) その敵と交戦する。交戦すると ac/move の
 	    -- wait_battle_over が走るのを止め、交戦が終わって次に絡まれて
 	    -- いなければ移動を再開する。マウント中は戦えないので除く
+	    -- PT の誰かが戦っている敵 (claim が PT) にも、届く距離なら加わる
 	    if player.status == pstatus.IDLE and not warp_waiting() then
-		timed("reactive", battle.reactive_tick, player)
+		if not timed("reactive", battle.reactive_tick, player) then
+		    timed("party_fight", battle.party_fight_tick, player)
+		end
 	    end
 	elseif warp_waiting() then
 	    -- ワープの待ち中は新しい敵を探して戦わない

@@ -123,6 +123,31 @@ function M.on_attacked(actor_id)
     attacked_time = os.time()
 end
 
+-- 移動中 (ac move) に、PT が戦っている敵 (claim が PT/アライアンス) と交戦する。
+-- /attack を撃ったら true。届かない遠くの敵は見送る (PT の戦闘が終わるまで ac/move が待つ)
+local PARTY_FIGHT_RANGE = 25
+function M.party_fight_tick(player)
+    if player.status ~= pstatus.IDLE then
+	return false
+    end
+    local mob = acmob.search_nearest_mob(nil, { linked_only = true, fightable = true,
+						 range = PARTY_FIGHT_RANGE })
+    if mob == nil then
+	return false
+    end
+    local t = windower.ffxi.get_mob_by_target("t")
+    if t ~= nil and t.id ~= mob.id and acmob.is_mob_attackable(t) then
+	return false  -- 別の敵を掴んでいる。そちらは reactive_tick に任せる
+    end
+    if not ac_target.want(mob) or not ac_target.send_attack('input /attack <t>', mob) then
+	return false
+    end
+    if control.debug then
+	io_chat.info("PT の敵と交戦: "..mob.name)
+    end
+    return true
+end
+
 -- auto でない時、殴ってきた敵と交戦する。/attack を撃ったら true
 function M.reactive_tick(player)
     if attacker_id == nil then
