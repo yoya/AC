@@ -15,6 +15,7 @@ local pstatus = require 'player_status'
 local res = require 'resources'
 local acitem = require 'item'
 local io_chat = require 'io/chat'
+local role = require 'role'
 
 M.job_table = {
     -- スタンダードジョブ
@@ -135,6 +136,8 @@ local need_experience_points = {
 -- ストンスキンは送る時に、学者の章を付けるか決める。章の有無でコマンドを
 -- 分けると再使用タイマーが別々になり、着弾前にもう片方を唱えてしまう
 local STONESKIN_COMMAND = '//job stoneskin'
+-- 敵の最後の攻撃からこの秒数以内は「タゲを取っている」とみなす
+local STONESKIN_TARGETED_SEC = 10
 local STRATAGEM_RECAST_ID = 231  -- 戦術魔道書 (章) 共通のリキャスト
 local STRATAGEM_CHARGE_SEC = 33  -- 1回分のチャージ秒。最短 (ギフト込み) で見て少なめに数える
 
@@ -184,7 +187,8 @@ function M.tick(player)
     -- ストンスキンが使えて、かかっていなければ自分にかける。使えるか = 覚えていて、
     -- メインかサポのレベルが習得レベル以上。学者は白の補遺 (status 401) の時しか
     -- 唱えられないので、それ以外では数えない。移動中に唱え続けないよう、戦闘中か
-    -- 敵が近い時だけ (RDM のエン系と同じ)
+    -- 敵が近い時だけ (RDM のエン系と同じ)。敵に殴られている (タゲを取っている) 間は、
+    -- 唱えてもすぐ消えるので唱えない
     local stoneskin = res.spells[54]  -- かかると status 37
     local spells = windower.ffxi.get_spells()
     local can_stoneskin = false
@@ -204,7 +208,8 @@ function M.tick(player)
     if can_stoneskin and player.vitals.mp >= stoneskin.mp_cost and
 	(player.status == pstatus.IDLE or player.status == pstatus.ENGAGED) and
 	not utils.table.contains(player.buffs or {}, 37) and
-	acmob.enemy_near(player, 50) then
+	acmob.enemy_near(player, 50) and
+	not role.targeted(player.id, STONESKIN_TARGETED_SEC) then
 	task.set_task(task.PRIORITY_LOW, stoneskin_task)
     else
 	task.remove_task(task.PRIORITY_LOW, stoneskin_task)

@@ -79,6 +79,17 @@ function M.on_enemy_action(enemy_id, target_id)
     end
 end
 
+-- id が、どれかの敵に sec 秒以内に攻撃された (今タゲを取っている)
+function M.targeted(id, sec)
+    local now = os.clock()
+    for _, l in pairs(enemy_last) do
+	if l.target == id and now - l.at <= sec then
+	    return true
+	end
+    end
+    return false
+end
+
 -- id のメンバーが敵のターゲットを引き受けた秒 (減らした後)
 function M.hold_score(id)
     local e = hold[id]
