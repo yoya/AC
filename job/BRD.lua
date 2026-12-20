@@ -82,9 +82,6 @@ local QUEUE_MAX = 60
 -- クラリオンコール (res/job_abilities.lua [332])。歌える本数が1曲増える。
 -- 効果 180 秒。リキャストは recast_id で引く
 local CLARION_CALL_ID = 332
--- res/job_abilities.lua の id と recast_id
-local NIGHTINGALE_ID, NIGHTINGALE_RECAST_ID = 163, 109
-local SOUL_VOICE_ID, SOUL_VOICE_RECAST_ID = 25, 0
 local CLARION_CALL_RECAST_ID = 254
 local CLARION_CALL_STATUS = 499
 local CLARION_CALL_COMMAND = "input /ja クラリオンコール <me>"
@@ -308,25 +305,20 @@ local function instrument_state(player, held)
     }
 end
 
--- アビリティを今使えるか。
+-- クラリオンコールを今使えるか。
 -- 覚えていない時も get_ability_recasts は 0 (使える) を返し得るので、
 -- 習得済みかどうかも確かめる
-local function ja_ready(ja_id, recast_id)
+local function clarion_ready()
     local abilities = windower.ffxi.get_abilities()
     if abilities == nil or abilities.job_abilities == nil then
 	return false
     end
-    if not utils.table.contains(abilities.job_abilities, ja_id) then
+    if not utils.table.contains(abilities.job_abilities, CLARION_CALL_ID) then
 	return false
     end
     local recasts = windower.ffxi.get_ability_recasts()
-    local recast = recasts ~= nil and recasts[recast_id] or nil
+    local recast = recasts ~= nil and recasts[CLARION_CALL_RECAST_ID] or nil
     return recast ~= nil and recast <= 0
-end
-
--- クラリオンコールを今使えるか
-local function clarion_ready()
-    return ja_ready(CLARION_CALL_ID, CLARION_CALL_RECAST_ID)
 end
 
 -- クラリオンコールを使う。使えば1曲増やせて、リキャストが明けている時だけ。
@@ -943,28 +935,10 @@ function M.dothebest_main(player)
 	-- command, delay, duration, period, eachfight
 	task.set_task(level, task.new_task(c, (i-1)*2, 2, 10, false))
     end
-    -- 歌をまとめて積むのは、ナイチンゲールかソウルボイスを使える時だけ。
-    -- dothebest は cont level の戦闘中に毎 tick 呼ばれるので、そうしないと
-    -- 残り時間に関係なく 90 秒ごとに 7 曲を歌い直していた (Opaopa 12-21)。
-    -- 普段の歌は song_tick が残り時間で決める
-    if not (ja_ready(NIGHTINGALE_ID, NIGHTINGALE_RECAST_ID) or
-	    ja_ready(SOUL_VOICE_ID, SOUL_VOICE_RECAST_ID)) then
-	return
-    end
-    windower.ffxi.run(false)
-    level = task.PRIORITY_HIGH
-    local song_list = { "栄光の凱旋マーチ", "猛者のメヌエットV",
-		       "怪力のエチュード", "妙技のエチュード",
-		       "剣豪のマドリガル", "猛者のメヌエットV",
-		       "栄光の凱旋マーチ" }
-    for i, song_name in ipairs(song_list) do
-	-- 通常の歌と同じ経路にして、歌った時刻を残す
-	local c = SONG_COMMAND..song_name
-	-- command, delay, duration, period, eachfight
-	local task_obj = task.new_task(c, 6+(i-1)*2, 5, 180/2, false)
-	task.set_task(level, task_obj)
-    end
-
+    -- 歌はここでは積まない。普段は song_tick が残り時間で決め、クラリオン
+    -- コール中に枠が埋まっていない時だけ最優先で歌う。ここで 7 曲を
+    -- period 90 秒で積んでいた時は、dothebest が cont level の戦闘中に毎 tick
+    -- 呼ばれるので、残り時間に関係なく 90 秒ごとに歌い直していた (Opaopa 12-21)
 end
 
 M.attack_equip = {
