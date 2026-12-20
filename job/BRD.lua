@@ -774,12 +774,13 @@ end
 -- MP が BALLAD_RDM_MPP % 以下の時だけ配る
 local BALLAD_JOBS = { "SCH", "SMN", "BLM", "WHM", "GEO" }
 local BALLAD_RDM_MPP = 50
-local BALLADS = {  -- 歌名, 覚えるレベル (res/spells.lua)
-    { "魔道士のバラードIII", 85 },
-    { "魔道士のバラードII", 55 },
-    { "栄光の凱旋マーチ", 60 },
+-- バラードは多すぎたので、同じ相手に同じ曲は 15 分に 1 回
+local BALLAD_PERIOD = 15*60
+local BALLADS = {  -- 歌名, 覚えるレベル (res/spells.lua), 積み直す間隔
+    { "魔道士のバラードIII", 85, BALLAD_PERIOD },
+    { "魔道士のバラードII", 55, BALLAD_PERIOD },
+    { "栄光の凱旋マーチ", 60, 120 },  -- 歌の効果時間 (延長は見ない)
 }
-local BALLAD_PERIOD = 120  -- 歌の効果時間 (装備・楽器の延長は見ない)
 -- ピアニッシモ (2秒待ち) + 歌唱 8秒に、ピアニッシモのリキャストが
 -- 明けるまでの余裕を足したもの。task はこの間だけ次のコマンドを止める
 local BALLAD_DURATION = 16
@@ -843,7 +844,7 @@ local function ballad_tick(player)
 	    for _, b in ipairs(BALLADS) do
 		local c = BALLAD_COMMAND..b[1].." "..member.name
 		-- command, delay, duration, period, eachfight
-		local t = task.new_task(c, 0, BALLAD_DURATION, BALLAD_PERIOD, false)
+		local t = task.new_task(c, 0, BALLAD_DURATION, b[3], false)
 		if on and player.main_job_level >= b[2] then
 		    task.set_task(task.PRIORITY_LOW, t)
 		else
