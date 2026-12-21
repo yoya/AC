@@ -286,15 +286,17 @@ end
 
 -- TP があって不意打ち / だまし討ちが使える時、位置を取ってから WS に乗せる。
 -- 不意打ちは敵の後ろ、だまし討ちは敵に一番近い味方の後ろ
--- 竜には後ろへ回り込まない。敵の種類はゲームから取れないので、外見の
+-- ウィルム系の竜には後ろへ回り込まない。後ろにいるとスパイクフレイルを
+-- 受け、ドメインベーションの竜は後ろから殴ると強制ワープされる事もある。
+-- 敵の種類はゲームから取れないので、外見の
 -- モデル ID (mob.models[1]) で見分ける。モデル ID が分かっている竜は
 -- DRAGON_MODELS に入れる。まだ分からない分は名前で見分け、見分けた竜の
 -- モデル ID を覚えて、同じ外見の敵も竜として扱う (ac debug on でログに出す
 -- ので、それを DRAGON_MODELS に足していく)
 local DRAGON_MODELS = {}
-local DRAGON_NAMES = { "Azi Dahaka", "Azi Dahaka's Dragon",
-		       "Naga Raja", "Quetzalcoatl", "Mireu" }
-local DRAGON_WORDS = { "Dragon", "Wyrm" }  -- 名前にこれを含む敵も竜
+-- 取り巻きの Azi Dahaka's Dragon はウィルム系ではないので入れない
+local DRAGON_NAMES = { "Azi Dahaka", "Naga Raja", "Quetzalcoatl", "Mireu" }
+local DRAGON_WORDS = { "Wyrm" }  -- 名前にこれを含む敵もウィルム系
 
 local function model_id(mob)
     return type(mob.models) == "table" and mob.models[1] or nil
