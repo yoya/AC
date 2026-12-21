@@ -294,8 +294,19 @@ end
 -- モデル ID を覚えて、同じ外見の敵も竜として扱う (ac debug on でログに出す
 -- ので、それを DRAGON_MODELS に足していく)
 local DRAGON_MODELS = {}
--- 取り巻きの Azi Dahaka's Dragon はウィルム系ではないので入れない
-local DRAGON_NAMES = { "Azi Dahaka", "Naga Raja", "Quetzalcoatl", "Mireu" }
+-- FF11用語辞典「ウィルム」(https://wiki.ffo.jp/html/1927.html) の
+-- ウィルム族一覧から。味方 NPC の Odzmanouk (カンパニエ) は除く。
+-- 取り巻きの Azi Dahaka's Dragon はウィルム族ではないので入れない
+local DRAGON_NAMES = {
+    "Fafnir", "Nidhogg", "Hidhaegg",              -- 龍のねぐら, ウォンテッド
+    "Jormungand", "Tiamat", "Vrtra", "Ouryu",     -- 三竜, 帝龍
+    "Jormeander",                                 -- 災厄の真龍バトル
+    "Ildebrann", "Wyrm", "Cynoprosopi", "Tolimi Wyrm",
+    "Naul", "Cuelebre", "Smok", "Dragua", "Isgebind", "Azdaja",  -- アビセア
+    "Lofty Wyrm", "Gudjewg",                      -- レギオン
+    "Azi Dahaka", "Naga Raja", "Quetzalcoatl", "Mireu",  -- ドメインベーション
+    "Yilan's Dragon", "Kouryu",                   -- ギアスフェット
+}
 local DRAGON_WORDS = { "Wyrm" }  -- 名前にこれを含む敵もウィルム系
 
 local function model_id(mob)
