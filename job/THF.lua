@@ -16,6 +16,7 @@ local ac_ability = require 'ac/ability'
 local keyboard = require 'keyboard'
 local role = require 'role'
 local utils = require 'utils'
+local acmob = require 'mob'
 
 local sneak_attack_ws = 'エヴィサレーション'
 
@@ -299,6 +300,10 @@ local function sneak_trick_tick(player)
     local mob = windower.ffxi.get_mob_by_target("t")
     local me = windower.ffxi.get_mob_by_target("me")
     if mob == nil or me == nil or not mob.valid_target or mob.hpp == 0 then
+	return
+    end
+    -- ドメインベーションの敵 (竜など) は大きく、大勢で囲むので回り込まない
+    if utils.table.contains(acmob.domain_enemy_list, mob.name) then
 	return
     end
     local sneak_ok = ac_ability.usable(SA_COMMAND)
