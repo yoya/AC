@@ -286,9 +286,39 @@ end
 
 -- TP があって不意打ち / だまし討ちが使える時、位置を取ってから WS に乗せる。
 -- 不意打ちは敵の後ろ、だまし討ちは敵に一番近い味方の後ろ
--- 後ろへ回り込まない敵 (ドメインベーションの竜)
-local NO_POSITION_MOBS = { "Azi Dahaka", "Azi Dahaka's Dragon",
-			   "Quetzalcoatl", "Mireu" }
+-- 竜には後ろへ回り込まない。敵の種類はゲームから取れないので、外見の
+-- モデル ID (mob.models[1]) で見分ける。モデル ID が分かっている竜は
+-- DRAGON_MODELS に入れる。まだ分からない分は名前で見分け、見分けた竜の
+-- モデル ID を覚えて、同じ外見の敵も竜として扱う (ac debug on でログに出す
+-- ので、それを DRAGON_MODELS に足していく)
+local DRAGON_MODELS = {}
+local DRAGON_NAMES = { "Azi Dahaka", "Azi Dahaka's Dragon",
+		       "Quetzalcoatl", "Mireu" }
+local DRAGON_WORDS = { "Dragon", "Wyrm" }  -- 名前にこれを含む敵も竜
+
+local function model_id(mob)
+    return type(mob.models) == "table" and mob.models[1] or nil
+end
+
+local function is_dragon(mob)
+    local model = model_id(mob)
+    if model ~= nil and DRAGON_MODELS[model] then
+	return true
+    end
+    local dragon = utils.table.contains(DRAGON_NAMES, mob.name)
+    for _, w in ipairs(DRAGON_WORDS) do
+	if not dragon and string.find(mob.name, w, 1, true) then
+	    dragon = true
+	end
+    end
+    if dragon and model ~= nil then
+	DRAGON_MODELS[model] = true
+	if control.debug then
+	    io_chat.infof("竜のモデル ID: %s = %d", mob.name, model)
+	end
+    end
+    return dragon
+end
 
 local function sneak_trick_tick(player)
     if player.status ~= pstatus.ENGAGED or player.vitals.tp < 1000 then
@@ -305,8 +335,8 @@ local function sneak_trick_tick(player)
     if mob == nil or me == nil or not mob.valid_target or mob.hpp == 0 then
 	return
     end
-    -- ドメインベーションの竜には回り込まない
-    if utils.table.contains(NO_POSITION_MOBS, mob.name) then
+    -- 竜には回り込まない
+    if is_dragon(mob) then
 	return
     end
     local sneak_ok = ac_ability.usable(SA_COMMAND)
