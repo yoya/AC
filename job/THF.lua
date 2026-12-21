@@ -293,7 +293,7 @@ end
 -- ので、それを DRAGON_MODELS に足していく)
 local DRAGON_MODELS = {}
 local DRAGON_NAMES = { "Azi Dahaka", "Azi Dahaka's Dragon",
-		       "Quetzalcoatl", "Mireu" }
+		       "Naga Raja", "Quetzalcoatl", "Mireu" }
 local DRAGON_WORDS = { "Dragon", "Wyrm" }  -- 名前にこれを含む敵も竜
 
 local function model_id(mob)
