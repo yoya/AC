@@ -287,7 +287,8 @@ end
 -- TP があって不意打ち / だまし討ちが使える時、位置を取ってから WS に乗せる。
 -- 不意打ちは敵の後ろ、だまし討ちは敵に一番近い味方の後ろ
 -- 後ろへ回り込まない敵 (ドメインベーションの竜)
-local NO_POSITION_MOBS = { "Azi Dahaka", "Azi Dahaka's Dragon" }
+local NO_POSITION_MOBS = { "Azi Dahaka", "Azi Dahaka's Dragon",
+			   "Quetzalcoatl", "Mireu" }
 
 local function sneak_trick_tick(player)
     if player.status ~= pstatus.ENGAGED or player.vitals.tp < 1000 then
