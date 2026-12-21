@@ -16,7 +16,6 @@ local ac_ability = require 'ac/ability'
 local keyboard = require 'keyboard'
 local role = require 'role'
 local utils = require 'utils'
-local acmob = require 'mob'
 
 local sneak_attack_ws = 'エヴィサレーション'
 
@@ -287,6 +286,9 @@ end
 
 -- TP があって不意打ち / だまし討ちが使える時、位置を取ってから WS に乗せる。
 -- 不意打ちは敵の後ろ、だまし討ちは敵に一番近い味方の後ろ
+-- 後ろへ回り込まない敵 (ドメインベーションの竜)
+local NO_POSITION_MOBS = { "Azi Dahaka", "Azi Dahaka's Dragon" }
+
 local function sneak_trick_tick(player)
     if player.status ~= pstatus.ENGAGED or player.vitals.tp < 1000 then
 	return
@@ -302,8 +304,8 @@ local function sneak_trick_tick(player)
     if mob == nil or me == nil or not mob.valid_target or mob.hpp == 0 then
 	return
     end
-    -- ドメインベーションの敵 (竜など) は大きく、大勢で囲むので回り込まない
-    if utils.table.contains(acmob.domain_enemy_list, mob.name) then
+    -- ドメインベーションの竜には回り込まない
+    if utils.table.contains(NO_POSITION_MOBS, mob.name) then
 	return
     end
     local sneak_ok = ac_ability.usable(SA_COMMAND)
