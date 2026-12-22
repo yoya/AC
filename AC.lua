@@ -525,8 +525,13 @@ function tick_serial()
     -- ワープの待ち中は反撃で交戦しない。交戦すると ac_equip.tick が装備を
     -- 戻して、付けたデジョンリングが外れる (Opasan 12-13 のログ)
     if not control.auto then
+        -- 移動中 (ac move) は、PT が戦っている敵にも加わる
+        local fight_tick = battle.reactive_tick
+        if ac_move.auto and control.reactive then
+            fight_tick = battle.move_fight_tick
+        end
         if not warp_waiting() and
-            timed("reactive", battle.reactive_tick, player) then
+            timed("reactive", fight_tick, player, ac_move.battle_paused) then
             -- 反撃で交戦したら auto に切り替え、WS/JA/MA やフォロワーの参戦は
             -- auto の仕組みに任せる。attack は off にして、倒した後に別の敵を
             -- 探しに行かないようにする (ac attack off 相当)。
@@ -567,9 +572,7 @@ function tick_serial()
 	    -- いなければ移動を再開する。マウント中は戦えないので除く
 	    -- PT の誰かが戦っている敵 (claim が PT) にも、届く距離なら加わる
 	    if player.status == pstatus.IDLE and not warp_waiting() then
-		if not timed("reactive", battle.reactive_tick, player) then
-		    timed("party_fight", battle.party_fight_tick, player)
-		end
+		timed("move_fight", battle.move_fight_tick, player, ac_move.battle_paused)
 	    end
 	elseif warp_waiting() then
 	    -- ワープの待ち中は新しい敵を探して戦わない

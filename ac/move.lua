@@ -32,6 +32,7 @@ local ac_party = require 'ac/party'
 local incoming_text = require 'incoming/text'
 local pstatus = require 'player_status'
 local pull = require 'pull'
+local role = require 'role'
 
 --
 -- 走行の意図
@@ -193,24 +194,42 @@ local function party_engaged()
     return false
 end
 
--- 自分か PT の誰かが戦っているか
+-- 最後に殴られてから、この秒数は絡まれているとみなす
+local ATTACKED_SEC = 10
+
+-- 自分か PT の誰かが敵に殴られているか、追われているか (role.party_enemies)。
+-- まだ誰も交戦していなくても true。
+-- 反撃しない設定の時と、戦えないマウント中は、止まっても殴られ続ける
+-- だけなので見ない
+local function attacked()
+    local p = windower.ffxi.get_player()
+    return control.reactive and p ~= nil and p.status ~= pstatus.MOUNTED and
+	role.party_attacker(ATTACKED_SEC) ~= nil
+end
+
+-- 自分か PT の誰かが戦っているか、敵に殴られているか
 local function fighting()
-    return engaged() or party_engaged()
+    return engaged() or party_engaged() or attacked()
 end
 M.fighting = fighting
 
--- 移動中に自分か PT の誰かが交戦したら、走るのをやめて戦闘に任せ、
--- 全員の交戦が終わってから移動を続ける。自分が交戦していない間は、
--- AC.lua の待機処理 (battle.party_fight_tick) が PT の敵と交戦しに行く。
+-- 移動中に自分か PT の誰かが交戦したり殴られたりしたら、走るのをやめて
+-- 戦闘に任せ、全員の交戦が終わってから移動を続ける。自分が交戦していない
+-- 間は、AC.lua の tick (battle.move_fight_tick) がその敵と交戦しに行く。
 -- 戦った時は true。戦闘不能になった時や、移動が止められた時は false と理由
 local function wait_battle_over()
     if not fighting() then
 	return true, nil
     end
     io_chat.info(engaged() and "move: 交戦したので移動を止める"
-		 or "move: PT が交戦したので移動を止める")
+		 or party_engaged() and "move: PT が交戦したので移動を止める"
+		 or "move: 絡まれたので移動を止める")
     windower.ffxi.run(false)
     M.battle_paused = true
+    local me = windower.ffxi.get_player()
+    if me ~= nil and me.status == pstatus.RESTING then
+	command.send('input /heal off')  -- 座ったままでは交戦できない
+    end
     repeat
 	runner.wait_until(function() return not M.auto or not fighting() end,
 			  BATTLE_MAX_SEC, 0.5)
@@ -594,7 +613,14 @@ function move_to_action(p, reverse)
     end
     if p.wait ~= nil then
 	print("wait:"..p.wait)
-	runner.wait(p.wait)
+	-- 待っている間に絡まれたら戦い、終わってから待ち直す
+	while runner.wait_until(fighting, p.wait, 0.5) do
+	    local ok, reason = wait_battle_over()
+	    if not ok then
+		io_chat.infof("move: %sので移動をやめる", reason)
+		return false
+	    end
+	end
     end
     return true
 end
@@ -713,6 +739,14 @@ function move_to(route, route_table, next_route, reverse)
 			-- M.stop()
 			return false -- レイヴ発生中なら移動終了
 		    end
+		end
+	    end
+	    -- 座標へ走らない要素 (heal・touch 等) の前でも、絡まれていたら戦う
+	    if fighting() then
+		local ok, reason = wait_battle_over()
+		if not ok then
+		    io_chat.infof("move: %sので移動をやめる", reason)
+		    return false
 		end
 	    end
 	    if not move_to_action(p, reverse) then

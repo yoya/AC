@@ -16,6 +16,8 @@ local io_chat = require 'io/chat'
 local acmob = require 'mob'
 local ac_target = require 'ac/target'
 local pstatus = require 'player_status'
+local role = require 'role'
+local task = require 'task'
 
 -- 戦闘スタイル
 
@@ -146,6 +148,44 @@ function M.party_fight_tick(player)
 	io_chat.info("PT の敵と交戦: "..mob.name)
     end
     return true
+end
+
+-- 移動を止めている間、PT を殴っている敵と交戦する。reactive_tick は殴られる
+-- 度に 1 回しか試さず、<t> が別のものを指していると見送るので、こちらで
+-- 交戦が成立するまで試し直す。/attack を撃ったら true
+local ATTACKER_SEC = 10
+local ATTACK_DEFER_SEC = 2
+local function attacker_fight_tick(player)
+    if not control.reactive or player.status ~= pstatus.IDLE then
+	return false
+    end
+    local mob = role.party_attacker(ATTACKER_SEC)
+    if mob == nil or math.sqrt(mob.distance) > PARTY_FIGHT_RANGE or
+	(not task.busy() and ac_target.attack_pending(mob)) then
+	return false
+    end
+    -- 強化を唱え続けていると busy が明けず、/attack を送る隙が無い。
+    -- 交戦するまで次のタスクを待たせる
+    task.defer(ATTACK_DEFER_SEC)
+    if task.busy() then
+	return false
+    end
+    if not ac_target.want(mob) or not ac_target.send_attack('input /attack <t>', mob) then
+	return false
+    end
+    if control.debug then
+	io_chat.info("絡んできた敵と交戦: "..mob.name)
+    end
+    return true
+end
+
+-- 移動中 (ac move) の交戦。/attack を撃ったら true。
+-- paused: 絡まれて移動を止めているか (ac/move の battle_paused)。走っている間は、
+-- NPC を触る処理の <t> を奪わないよう attacker_fight_tick を使わない
+function M.move_fight_tick(player, paused)
+    return M.reactive_tick(player) or
+	(paused and attacker_fight_tick(player)) or
+	M.party_fight_tick(player)
 end
 
 -- auto でない時、殴ってきた敵と交戦する。/attack を撃ったら true
