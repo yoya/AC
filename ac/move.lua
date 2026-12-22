@@ -236,6 +236,11 @@ local function wait_battle_over()
 	if M.auto then
 	    runner.wait(BATTLE_RESUME_SEC)  -- 続けて絡まれたら、また待つ
 	end
+	if M.auto and not fighting() and contents.type == contents.Sortie then
+	    M.battle_paused = false  -- 箱へ走る間は移動中と同じ扱い
+	    contents.sortie.touch_chests()
+	    M.battle_paused = M.auto and fighting()  -- 絡まれたら、また戦う
+	end
     until not M.auto or not fighting()
     M.battle_paused = false
     local p = windower.ffxi.get_player()
@@ -599,7 +604,10 @@ function move_to_action(p, reverse)
     if p.target_lockon ~= nil then
 	utils.target_lockon(p.target_lockon)
     end
-    if p.touch ~= nil then
+    if p.touch ~= nil and contents.type == contents.Sortie and
+	contents.sortie.touched(p.touch) then
+	io_chat.infof("move: %s は戦闘後に触ったので飛ばす", p.touch)
+    elseif p.touch ~= nil then
 	if not M.action_touch(p.touch) then
 	    return false
 	end

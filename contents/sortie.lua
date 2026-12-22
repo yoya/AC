@@ -8,7 +8,9 @@ local M = {}
 -- mob が探している宝箱などか
 function M.mob_found(mob, me)
     local ac_pos = require 'ac/pos'
-    if mob.valid_target and mob.is_npc and mob.status == 1 then
+    -- status は見ない。1 は交戦中の値で、置物の箱には付かないとみられる
+    -- (1 を条件にしていた間、ログに一度も found が出なかった)
+    if mob.valid_target and mob.is_npc then
 	if string.contains(mob.name, "Chest") or
 	    string.contains(mob.name, "Casket") or
 	    string.contains(mob.name, "Coffer") or
@@ -21,13 +23,16 @@ function M.mob_found(mob, me)
     return false
 end
 
+local noticed = {}  -- 知らせた mob の id。5 秒ごとに同じものを出さない
+
 function M.mob_check(player, me)
     local io_chat = require 'io/chat'
     local mob_arr = windower.ffxi.get_mob_array()
     for i, mob in pairs(mob_arr) do
-	if M.mob_found(mob, me) then
-	    io_chat.noticef("#### %s found (%d,%d,%d) ####",
-			    mob.name, mob.x, mob.y, mob.z)
+	if not noticed[mob.id] and M.mob_found(mob, me) then
+	    noticed[mob.id] = true
+	    io_chat.noticef("#### %s found (%d,%d,%d) status:%s ####",
+			    mob.name, mob.x, mob.y, mob.z, tostring(mob.status))
 	end
     end
 end
@@ -44,12 +49,22 @@ function M.tick(player)
     end
 end
 
--- 近くに Chest が出たら、戦闘が終わって落ち着いてから触りに行く
+-- 近くに Chest / Coffer が出たら、戦闘が終わって落ち着いてから触りに行く。
+-- ルートで移動中は、戦闘後に移動を再開する前 (ac/move の wait_battle_over)
 local CHEST_RANGE = 25       -- これより遠い Chest は触りに行かない (壁越しを避ける)
 local CALM_SEC = 10          -- 誰も敵に殴られていない秒数
 local CHEST_RUN_SEC = 15     -- Chest まで走る上限
 local CHEST_TOUCH_DIST = 3   -- ここまで近づいてから触る
-local chest_tried = {}       -- 触りに行った Chest の id。1つにつき1回だけ
+local CHEST_REACH_DIST = 6   -- 走っても、これより遠ければ触らない
+local chest_tried = {}       -- 触りに行った箱の id。1つにつき1回だけ
+local touched_names = {}     -- 実際に触った箱の名前
+
+-- 箱の id は次に入った時も同じなので、エリアが変わったら忘れる
+windower.register_event('zone change', function()
+    chest_tried = {}
+    touched_names = {}
+    noticed = {}
+end)
 
 -- 自分と PT メンバーの誰も、CALM_SEC 秒以内に敵に殴られていない
 local function calm(player)
@@ -70,7 +85,8 @@ local function nearest_chest(me)
     local best, best_d = nil, CHEST_RANGE
     for _, mob in pairs(windower.ffxi.get_mob_array()) do
 	if not chest_tried[mob.id] and M.mob_found(mob, me) and
-	    string.contains(mob.name, "Chest") then
+	    (string.contains(mob.name, "Chest") or
+	     string.contains(mob.name, "Coffer")) then
 	    local d = ac_pos.distance(mob, me)
 	    if d < best_d then
 		best, best_d = mob, d
@@ -80,39 +96,90 @@ local function nearest_chest(me)
     return best
 end
 
+-- pos の dist 以内まで走る。着いたら true。get_pos が nil を返すか、
+-- 絡まれるか、移動が止められたら false
+local function run_near(get_pos, dist)
+    local runner = require 'runner'
+    local ac_move = require 'ac/move'
+    local ac_pos = require 'ac/pos'
+    local deadline = os.time() + CHEST_RUN_SEC
+    local arrived = false
+    while os.time() < deadline and ac_move.auto and not ac_move.fighting() do
+	local me = windower.ffxi.get_mob_by_target("me")
+	local pos = get_pos()
+	if me == nil or pos == nil then
+	    break
+	end
+	if ac_pos.distance(pos, me) <= dist then
+	    arrived = true
+	    break
+	end
+	ac_move.run_to_mob(pos)
+	runner.wait(0.2)
+    end
+    windower.ffxi.run(false)
+    return arrived
+end
+
+-- 箱まで走って触り、元の場所へ戻る。レーンの中で ac_move.auto を true に
+-- して呼ぶ (action_touch は auto の間だけ標的を合わせ続ける)
 local function touch_chest(chest)
     local runner = require 'runner'
     local ac_move = require 'ac/move'
     local ac_pos = require 'ac/pos'
     local io_chat = require 'io/chat'
-    chest_tried[chest.id] = true
-    io_chat.noticef("sortie: %s を触りに行く", chest.name)
-    -- 他の処理が体を動かさないよう、中断不可のジョブとして走る
-    runner.start("sortie chest", function()
-	-- action_touch は ac_move.auto の間だけ標的を合わせ続ける
-	ac_move.auto = true
-	local deadline = os.time() + CHEST_RUN_SEC
-	while os.time() < deadline do
-	    local me = windower.ffxi.get_mob_by_target("me")
-	    local m = windower.ffxi.get_mob_by_id(chest.id)
-	    if me == nil or m == nil or not m.valid_target then
-		break
-	    end
-	    if ac_pos.distance(m, me) <= CHEST_TOUCH_DIST then
-		break
-	    end
-	    ac_move.run_to_mob(m)
-	    runner.wait(0.2)
-	end
-	windower.ffxi.run(false)
+    local pstatus = require 'player_status'
+    local function chest_mob()
 	local m = windower.ffxi.get_mob_by_id(chest.id)
-	if m ~= nil and m.valid_target then
-	    ac_move.action_touch(chest.name)
-	else
-	    io_chat.infof("sortie: %s が無くなったので触らない", chest.name)
+	return m ~= nil and m.valid_target and m or nil
+    end
+    local me = windower.ffxi.get_mob_by_target("me")
+    if me == nil then
+	return
+    end
+    local home = { x = me.x, y = me.y, z = me.z }
+    io_chat.noticef("sortie: %s を触りに行く", chest.name)
+    run_near(chest_mob, CHEST_TOUCH_DIST)
+    if not ac_move.auto or ac_move.fighting() then
+	return  -- 絡まれた。chest_tried に入れず、戦闘の後でまた来る
+    end
+    chest_tried[chest.id] = true
+    me = windower.ffxi.get_mob_by_target("me")
+    local m = chest_mob()
+    if m == nil then
+	io_chat.infof("sortie: %s が無くなったので触らない", chest.name)
+    elseif me == nil or ac_pos.distance(m, me) > CHEST_REACH_DIST then
+	io_chat.warnf("sortie: %s に近づけないので触らない", chest.name)
+    else
+	if ac_move.action_touch(chest.name) then
+	    touched_names[chest.name] = true
 	end
-	ac_move.auto = false
-    end, {interruptible = false})
+	runner.wait_until(function()
+	    local p = windower.ffxi.get_player()
+	    return p ~= nil and p.status ~= pstatus.EVENT
+	end, CHEST_RUN_SEC, 0.5)
+    end
+    -- 箱は通路の脇にあることがある。壁に引っかからないよう来た道を戻る
+    run_near(function() return home end, 1)
+end
+
+-- この名前の箱をもう触ったか。ルートの touch が、開いて消えた箱を
+-- 探して移動を打ち切らないために使う
+function M.touched(name)
+    return touched_names[name] == true
+end
+
+-- 近くの箱を全部触る。ルートの移動中に ac/move が呼ぶ
+function M.touch_chests()
+    local ac_move = require 'ac/move'
+    while ac_move.auto and not ac_move.fighting() do
+	local me = windower.ffxi.get_mob_by_target("me")
+	local chest = me ~= nil and nearest_chest(me) or nil
+	if chest == nil then
+	    return
+	end
+	touch_chest(chest)
+    end
 end
 
 function M.tick_sometimes(player) 
@@ -127,7 +194,14 @@ function M.tick_sometimes(player)
     end
     local chest = nearest_chest(me)
     if chest ~= nil then
-	touch_chest(chest)
+	-- 他の処理が体を動かさないよう、中断不可のジョブとして走る
+	runner.start("sortie chest", function()
+	    ac_move.auto = true
+	    touch_chest(chest)
+	end, {
+	    interruptible = false,
+	    on_end = function() ac_move.auto = false end,
+	})
     end
 end
 	
