@@ -6,6 +6,7 @@ local utils = require 'utils'
 local command = require 'command'
 local io_chat = require 'io/chat'
 local control = require 'control'
+local res = require 'resources'
 
 local M = {}
 
@@ -16,12 +17,42 @@ M.weaponskill = 'flat'
 local WS_RANGE_MARGIN = 3.5
 -- 弓・銃の WS は遠くから撃てる。距離はゲームの射程 (25 前後) より短め
 local RANGED_WS_MARGIN = 20
-local ranged_ws_keys = { apex = true, leaden = true, hot = true, wild = true }
+-- 値は要る武器のスキル (res/skills.lua)。25:弓術 26:射撃
+local ranged_ws_keys = { apex = 25, leaden = 26, hot = 26, wild = 26 }
+-- 遠隔武器 (range_type) ごとに撃てる矢弾 (ammo_type)
+local AMMO_FOR_RANGE = {
+    Bow = "Arrow", Crossbow = "Bolt", Gun = "Bullet", Cannon = "Shell",
+}
+
+-- slot ("range" / "ammo") に装備中の物の res。無ければ nil
+local function equipped_item(slot)
+    local equipment = windower.ffxi.get_items().equipment
+    local index = equipment[slot]
+    if index == nil or index == 0 then
+	return nil
+    end
+    local item = windower.ffxi.get_items(equipment[slot.."_bag"], index)
+    return type(item) == "table" and res.items[item.id] or nil
+end
+
+-- その WS を今の装備で撃てるか。遠隔 WS は、合う遠隔武器と矢弾が要る。
+-- get_abilities には、装備が合わなくても遠隔 WS が載ることがある
+-- (「適切な武器を装備していないので遠隔攻撃できない」になる)。
+-- 銀銭など、撃てない物も ammo に入るので種類まで見る
+local function weapon_ready(key)
+    local skill = ranged_ws_keys[key]
+    if skill == nil then
+	return true  -- 近接の WS
+    end
+    local range, ammo = equipped_item("range"), equipped_item("ammo")
+    return range ~= nil and ammo ~= nil and range.skill == skill and
+	ammo.ammo_type ~= nil and ammo.ammo_type == AMMO_FOR_RANGE[range.range_type]
+end
 
 local prefer_weapon_skill = {
     'dragon', 'victory', 'asyura', 'shishin', 'tokon', 'rangeki', 'combo', -- 格闘
     'rudra', 'evis', 'manda', 'exen',  'dance', 'shadow', -- 短剣
-    'savage', 'chant', 'requ', -- 'circle', -- 片手剣
+    'savage', 'chant', 'requ', 'vorpal', -- 'circle', -- 片手剣
     'reso','ground', -- 両手剣
     'rui', 'ramp', 'deci', 'raging', -- 片手斧
     'ukko', 'steel', 'uph', 'shield', --両手斧
@@ -60,6 +91,7 @@ M.weaponskill_table = {
     requ = 'レクイエスカット',
     savage = 'サベッジブレード',
     chant = 'シャンデュシニュ',
+    vorpal = 'ボーパルブレード',
     flat = 'フラットブレード',
     circle = 'サークルブレード',
     -- 両手剣
@@ -142,13 +174,15 @@ M.get_weapon_skill_usage = function()
     return weapon_skill_usage
 end
 
-M.get_any_weapon_skill = function()
+-- 今使える WS のうち一番優先のもの。any_equip なら、装備が合わなくて
+-- 撃てない遠隔 WS も候補に入れる
+M.get_any_weapon_skill = function(any_equip)
     local abilities = windower.ffxi.get_abilities()
     for k_, k in pairs(prefer_weapon_skill) do
         local v = M.weaponskill_table[k]
         for k2, v2 in pairs(abilities.weapon_skills) do
             local name = res_name.weapon_skill_ja(v2)
-            if name == v then
+            if name == v and (any_equip or weapon_ready(k)) then
                 return k
             end
         end
@@ -162,6 +196,18 @@ M.exec = function()
     if M.weaponskill == nil then
         return false
     end        
+    -- 遠隔 WS は合う武器と矢弾を装備している時だけ。無ければ近接の WS にする
+    local key = M.weaponskill
+    if not weapon_ready(key) then
+	key = M.get_any_weapon_skill()
+	if key == nil then
+	    if control.debug then
+		io_chat.infof("WS 見送り: %s を撃てる装備でなく、代わりの WS も無い",
+			      M.weaponskill_table[M.weaponskill])
+	    end
+	    return false
+	end
+    end
     local mob = windower.ffxi.get_mob_by_target("t")
     if mob == nil then
         return false
@@ -171,7 +217,7 @@ M.exec = function()
     -- 減る。敵が動いたり遅延したりする分を含めて、余裕はこの程度に抑える
     local dist = math.sqrt(mob.distance)
     local margin = WS_RANGE_MARGIN
-    if ranged_ws_keys[M.weaponskill] then
+    if ranged_ws_keys[key] then
         margin = RANGED_WS_MARGIN
     end
     if dist > mob.model_size + margin then
@@ -196,9 +242,9 @@ M.exec = function()
         return false
 	end
     ]]
-    local wsname = M.weaponskill_table[M.weaponskill]
+    local wsname = M.weaponskill_table[key]
     local target = "<t>"
-    if utils.table.contains(M.weaponskill_target_me_table, M.weaponskill) then
+    if utils.table.contains(M.weaponskill_target_me_table, key) then
         target = "<me>"
     end
     windower.ffxi.run(false)
@@ -210,7 +256,9 @@ end
 
 M.init = function()
     local prev_ws = M.weaponskill
-    M.weaponskill = M.get_any_weapon_skill()
+    -- 撃てるものが無くても、覚えている遠隔 WS があれば入れておく。nil だと
+    -- 「WS を止めた」扱いになり、後で装備を替えても撃たない
+    M.weaponskill = M.get_any_weapon_skill() or M.get_any_weapon_skill(true)
     if M.weaponskill ~= nil and M.weaponskill ~= prev_ws then
 	io_chat.print('set any ' .. M.weaponskill .. ' => ' .. M.weaponskill_table[M.weaponskill])
     end
