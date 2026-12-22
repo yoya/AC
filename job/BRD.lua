@@ -4,7 +4,6 @@ local M = {}
 
 local command = require 'command'
 local runner = require 'runner'
-local contents = require 'contents'
 local io_chat = require 'io/chat'
 local task = require 'task'
 local utils = require 'utils'
@@ -757,25 +756,6 @@ local function song_tick(player)
     end
 end
 
--- ララバイは強化ではなく敵への睡眠。残り時間の管理とは別枠で、
--- ソーティの戦闘中だけ <t> に歌う (元の song_tick の挙動そのまま)
-local function lullaby(song_name, on, delay)
-    -- command, delay, duration, period, eachfight
-    local t = task.new_task("input /song "..song_name.." <t>", delay, 10, 24, true)
-    if on then
-	task.set_task(task.PRIORITY_MIDDLE, t)
-    else
-	task.remove_task(task.PRIORITY_MIDDLE, t)
-    end
-end
-
-local function lullaby_tick(player)
-    local on = contents.match_contents_name("sortie") and
-	player.status == pstatus.ENGAGED
-    lullaby("魔物達のララバイ", on, 0)
-    lullaby("魔物達のララバイII", on, 20)
-end
-
 -- MP を多く使うメインジョブのパーティメンバーに、ピアニッシモでバラード II/III と
 -- 栄光の凱旋マーチを配る。
 -- 戦闘中だけ。範囲の歌より後に回したいので PRIORITY_LOW に積む。
@@ -914,7 +894,6 @@ function M.main_tick(player)
 	role_Melee.main_tick(player)
     end
     song_tick(player)
-    lullaby_tick(player)
     ballad_tick(player)
 end
 

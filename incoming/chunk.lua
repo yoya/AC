@@ -113,6 +113,22 @@ packet_handler[0x028] = function(packet)
 	    role.on_enemy_action(actor, target_id)
 	end
     end
+    -- PT が戦っている敵と、寝かせた敵を覚えておく (role/Sleep)
+    if ac_party.is_member_id(packet["Actor"]) then
+	if cate == 1 or cate == 2 or cate == 3 then
+	    role.on_party_attack(packet["Target 1 ID"])
+	elseif cate == 8 and packet.Param == CAST_START then
+	    role.on_party_cast_start(packet["Target 1 Action 1 Param"])
+	elseif cate == 4 then
+	    local spell = res.spells[packet.Param]
+	    for i = 1, packet["Target Count"] do
+		role.on_party_sleep(packet.Param, packet["Target "..i.." ID"],
+				    packet["Target "..i.." Action 1 Message"],
+				    packet["Target "..i.." Action 1 Param"],
+				    spell ~= nil and spell.duration or 30)
+	    end
+	end
+    end
     -- 連携の検知。battlemod を参考にした。
     if packet["Target 1 Action 1 Added Effect Message"] ~= nil then
 	local id = packet["Target 1 ID"]
@@ -157,8 +173,8 @@ packet_handler[0x029] = function(packet)
         do end
     elseif mesg == 17 then -- 17 味方強化？
 	do end
-    elseif mesg == 206 then -- 強化切れ
-	do end
+    elseif mesg == 204 or mesg == 206 then -- 状態異常・強化切れ
+	role.on_status_off(packet["Target"], packet["Param 1"])
     else
 	do end
 	--local msg = res.action_messages[mesg]["en"]

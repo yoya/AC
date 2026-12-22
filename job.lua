@@ -16,6 +16,7 @@ local res = require 'resources'
 local acitem = require 'item'
 local io_chat = require 'io/chat'
 local role = require 'role'
+local role_Sleep = require 'role/Sleep'
 
 M.job_table = {
     -- スタンダードジョブ
@@ -184,6 +185,7 @@ function M.tick(player)
     if sub_tick ~= nil then
 	sub_tick(player)
     end
+    role_Sleep.tick(player)
     -- ストンスキンが使えて、かかっていなければ自分にかける。使えるか = 覚えていて、
     -- メインかサポのレベルが習得レベル以上。学者は白の補遺 (status 401) の時しか
     -- 唱えられないので、それ以外では数えない。移動中に唱え続けないよう、戦闘中か
