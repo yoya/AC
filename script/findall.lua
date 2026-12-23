@@ -8,6 +8,7 @@ local res_key_items = require 'res/key_items'
 local io_console = require 'io/console'
 local item_vagary = require 'item/vagary'
 local item_shishin = require 'item/shishin'
+local item_sortie = require 'item/sortie'
 local item_empyrean = require 'item/empyrean'
 local item_artifact = require 'item/artifact'
 local item_relic = require 'item/relic'
@@ -46,7 +47,7 @@ if #arg < 1 then
     print("Usage: <item name substring> [<chara name>]")
     print("ex) lua script/findall.lua ヘルクリア")
     print("ex) lua script/findall.lua ヘルクリア Upaupa ")
-    print("ex) lua script/findall.lua (Vagary|Shishin) Upaupa ")
+    print("ex) lua script/findall.lua (Vagary|Shishin|Sortie) Upaupa ")
     print("ex) lua script/findall.lua (ArtifactArmor|RelicArmor|EmpyArmor) Upaupa ")
     return 1
 end
@@ -85,6 +86,7 @@ end
 local ItemKeywords = {
     Vagary = item_vagary.drop_items,
     Shishin = item_shishin.items,
+    Sortie = item_sortie.items,
     EmpyArmor = all_armor(item_empyrean),
     ArtifactArmor = all_armor(item_artifact),
     RelicArmor = all_armor(item_relic),
