@@ -1,7 +1,17 @@
 -- ラ・カザナル宮外郭〔Ｕ１〕
 
-
 local M = { id = 275 }
+
+local utils = require 'utils'
+
+function M.init(parent)
+    local zone133 = parent.zone_table[133]
+    M.routes = utils.table.merge_tables(M.routes, zone133.routes)
+    M.essential_points = utils.table.merge_tables(M.essential_points,
+						  zone133.essential_points)
+    M.automatic_routes = utils.table.merge_tables(M.automatic_routes,
+						  zone133.automatic_routes)
+end
 
 function M.zone_in()
     print("Vagary in")
@@ -33,8 +43,7 @@ M.essential_points = {
 
 M.automatic_routes = { }
 
-function M.tick(player)
-    print("sortie??? zone 275!!!!")
-end
+--function M.tick(player)
+--end
 
 return M
