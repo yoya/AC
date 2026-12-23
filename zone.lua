@@ -5,6 +5,7 @@ local utils = require 'utils'
 local ac_pos = require 'ac/pos'
 local acitem = require 'item'
 local runner = require 'runner'
+local res = require 'resources'
 
 local M = {}
 __AC = __AC or {}
@@ -25,6 +26,23 @@ function M.is_city_zone(zone_id)
 	return true
     end
     return false
+end
+
+-- 攻略コンテンツのゾーンのうち、is_layered (突入するたびに作られる) でないもの
+local content_zone_id_list = {
+    37, 38, -- テメナス, アポリオン
+    39, 40, 41, 42, 134, 135, 185, 186, 187, 188, -- デュナミス
+}
+local MOG_GARDEN = 280  -- is_layered だが攻略コンテンツではない
+
+-- ソーティ (ラ・カザナル宮外郭〔Ｕ１〜３〕) などの攻略コンテンツのゾーンか
+function M.is_content_zone(zone_id)
+    if zone_id == MOG_GARDEN then
+	return false
+    end
+    local zone = res.zones[zone_id]
+    return (zone ~= nil and zone.is_layered == true) or
+	utils.table.contains(content_zone_id_list, zone_id)
 end
 
 function M.in_moghouse(zone_id, pos)

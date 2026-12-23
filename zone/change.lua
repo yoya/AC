@@ -21,9 +21,9 @@ local M = {}
 
 -- 位置を覚えている追従処理を初期に戻す。ゾーン移動やワープの後は、覚えた
 -- 座標が別の場所を指すので、放っておくとそこへ走り続ける
-local function reset_role_move()
+local function reset_role_move(zone)
     role_Leader.reset_move()
-    role_Follower.reset_move()
+    role_Follower.reset_move(zone)
 end
 
 M.incoming_text_listener_id = nil
@@ -428,7 +428,7 @@ function M.zone_change_handler(zone, prev_zone)
     print("zone/change zone_change_handler: "..zone.." <= "..tostring(prev_zone))
     task.all_clear()
     pull.base_pos = nil
-    reset_role_move()
+    reset_role_move(zone)
     -- windower はログイン直後に prev_zone == zone を返す。同じゾーン内の
     -- 遷移 (モグハウス) でも同じ値になるので、zone_in 済みかどうかで区別する
     local is_login = (prev_zone == nil or prev_zone == zone)

@@ -16,6 +16,7 @@ local ac_party = require 'ac/party'
 local pstatus = require 'player_status'
 local ac_target = require 'ac/target'
 local io_chat = require 'io/chat'
+local aczone = require 'zone'
 
 local crystal_ids = item_data.crystal_ids -- クリスタル/塊
 local get_mob_position = acmob.get_mob_position
@@ -53,10 +54,18 @@ local start_dist, start_dist_engaged, stop_dist
 -- 直前の追従で走った向き。行き過ぎ (向きが反転) の検出に使う
 local last_run_vec = nil
 
--- 歩き出す距離を乱数にしているのは、非戦闘時に人間らしい遅延を出すため
-local roll_follow_dist = function()
-    stop_dist = math.random(2, 3)
-    start_dist = math.random(5, 6)
+-- 歩き出す距離を乱数にしているのは、非戦闘時に人間らしい遅延を出すため。
+-- 攻略コンテンツのゾーンでは、はぐれて絡まれないようリーダーの近くにいる。
+-- zone は省略すると今のゾーン
+local roll_follow_dist = function(zone)
+    zone = zone or windower.ffxi.get_info().zone
+    if aczone.is_content_zone(zone) then
+	stop_dist = 1
+	start_dist = math.random(2, 3)
+    else
+	stop_dist = math.random(2, 3)
+	start_dist = math.random(stop_dist + 1, 5)
+    end
     start_dist_engaged = math.random(7, 8)
 end
 roll_follow_dist()
@@ -453,8 +462,10 @@ local count_stuck = function(mob)
 end
 
 -- ゾーン移動やワープをまたぐと、覚えている座標は別の場所を指す。そこへ
--- 走り続けないよう、走るのを止めて覚えた位置を捨てる
-function M.reset_move()
+-- 走り続けないよう、走るのを止めて覚えた位置を捨てる。追従の距離はゾーンで
+-- 違うので決め直す。zone は移動先 (省略すると今のゾーン)
+function M.reset_move(zone)
+    roll_follow_dist(zone)
     is_far = false
     last_leader_pos = nil
     lost_leader_deadline = 0
