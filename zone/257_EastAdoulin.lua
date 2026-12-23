@@ -317,7 +317,7 @@ M.automatic_routes = {
     sun_square = { route="bayld" }, -- ベヤルド交換
     moghouse_in = {
 	{ route="house2garden", contents={"Leveling", "Abyssea", "Sortie"},
-	  zone_from=-280},
+	  zone_from=-280,},
 	-- {  route="logout", contents={"Redeem"}, },
     }
 }
