@@ -221,7 +221,7 @@ end
 --- 戦闘ターゲットがたまに外れる対策。とりあえずの方法。
 local function tick_keep_attack()
     if iam_leader() or control.puller then
-        if math.random(1, 10) <= 1 then
+        if math.random() < 0.1 * control.period then  -- 平均 10 秒に 1 回
 	    -- 詠唱中・WS の構え中や、同じ敵に送った直後は送らない
 	    ac_target.send_attack('input /attack <t>',
 				  windower.ffxi.get_mob_by_target("t"))

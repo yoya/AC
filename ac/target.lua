@@ -22,7 +22,7 @@ local task = require 'task'
 
 -- 掴めなかった回数。これだけ続いたらタゲを落として掴み直す
 local fail_count = 0
-local FAIL_MAX = 2
+local FAIL_MAX = 3
 
 -- 落とす度に書くとログが埋まるので、知らせるのは間引く
 local last_warn_time = 0

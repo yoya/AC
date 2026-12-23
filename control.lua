@@ -5,7 +5,7 @@ local M = { }
 
 M.INIT_VALUES = {
     auto = false,
-    period = 1.0, -- tick period
+    period = 0.5, -- tick period (秒)
     automove = true, -- zone change での automove
     attack = true,  -- 敵と戦う
     reactive = true, -- 殴られたら反撃する
