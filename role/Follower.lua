@@ -35,11 +35,11 @@ local LOST_LEADER_SEC = 30
 -- リーダーの交戦相手に乗る距離。これより遠い敵には乗らない
 local JOIN_BATTLE_RANGE = 10
 
--- tick は control.period (既定 0.5秒) 周期。その間 run の向きを固定すると
+-- tick は control.period (既定 1秒) 周期。その間 run の向きを固定すると
 -- 動くリーダーには追い付けないので、tick の中で向きを出し直しながら走る。
 -- ac/move.lua の move_to が自動移動でやっているのと同じ考え方。
 local FOLLOW_STEP_SEC = 0.15
-local FOLLOW_STEP_NUM = 3  -- 計 0.45 秒。control.period に収める
+local FOLLOW_STEP_NUM = 5  -- 1 tick の上限。周期が短い時は、収まる数に減らす
 
 -- 走行速度 (yalm/秒)。最後のステップで走り過ぎないよう、残り距離を走る時間に
 -- 直すのに使う。実際がこれより速くても FOLLOW_STEP_SEC で頭打ちになるだけなので、
@@ -73,7 +73,7 @@ roll_follow_dist()
 -- リーダーの足跡。今いる所へ直進すると曲がり角で壁に引っかかるので、通った
 -- 位置を覚えておいて順にたどる。古い順。リーダーが止まっている間は足さない
 -- (足すと、同じ位置で埋まって曲がり角の足跡が消える)
-local TRAIL_MAX = 40        -- 覚える数 (tick ごとに 1 つ。0.5 秒周期で、走っている約 20 秒分)
+local TRAIL_KEEP_SEC = 20   -- 走っている何秒分を覚えるか (tick ごとに 1 つ)
 local TRAIL_MOVE_MIN = 0.5  -- 前の足跡からこれだけ動いたら足す
 local TRAIL_JUMP = 15       -- 一度にこれより動いたらワープ等なので、前のは捨てる
 local TRAIL_REACH = 1       -- 足跡に着いたとみなす距離
@@ -110,7 +110,7 @@ local function record_trail(leader)
     end
     trail_last = {x = leader.x, y = leader.y}
     table.insert(trail, trail_last)
-    if #trail > TRAIL_MAX then
+    while #trail > TRAIL_KEEP_SEC / control.period do
         table.remove(trail, 1)
     end
 end
@@ -277,7 +277,9 @@ local follow_leader = function(me_pos, leader, engaged)
         begin_trail(me_pos)
     end
     local arrived = false
-    for _ = 1, FOLLOW_STEP_NUM do
+    -- 1 秒周期で 5 回 (0.75 秒)、0.5 秒周期で 3 回 (0.45 秒)
+    local step_num = math.floor(control.period * 0.9 / FOLLOW_STEP_SEC + 0.01)
+    for _ = 1, math.max(1, math.min(FOLLOW_STEP_NUM, step_num)) do
         local mob = ac_party.leader_mob()
         local me = windower.ffxi.get_mob_by_target("me")
         if mob == nil or mob.x == nil or me == nil then
@@ -349,7 +351,7 @@ local follow_lost_leader = function(me_pos)
 end
 
 -- 毎フレーム呼ばれる。追従中は tick の合間も向きを直す。
--- tick は 0.5 秒以上空くので、向きを固定したままだと曲がり角で外れる
+-- tick は 1 秒ほど空くので、向きを固定したままだと曲がり角で外れる
 windower.register_event('prerender', function()
     local now = os.clock()
     if steer_until == nil or now - steer_at < FOLLOW_STEP_SEC then
@@ -598,8 +600,8 @@ end
 -- 敵が決まっているのに非戦闘のまま続く tick 数。同じ敵の間だけ数える
 local stuck_mob_id = nil
 local stuck_count = 0
--- これだけ続いたら <bt> でタゲを合わせ直す
-local STUCK_RETRY_BT = 3
+-- これだけ続いたら <bt> でタゲを合わせ直す (秒)
+local STUCK_RETRY_SEC = 1
 
 local count_stuck = function(mob)
     if mob.id ~= stuck_mob_id then
@@ -678,7 +680,7 @@ function M.tick_idle(player, me)
         -- /attack を送って交戦の成立を待っている間 (3 秒) は合わせ直さない。
         -- 以前は待ち中の 2 tick 目から毎 tick 合わせ直し (計装で 1 体あたり
         -- 約 2.7 回、0.3 秒ずつ)、その後の /attack も再送の間隔で送られなかった
-        if count_stuck(enemy) >= STUCK_RETRY_BT and reason ~= "IL待機" and
+        if count_stuck(enemy) > STUCK_RETRY_SEC / control.period and reason ~= "IL待機" and
             not ac_target.attack_pending(enemy) then
             local bt = target_bt(leader, me_pos, "掴めない")
             if bt ~= nil then

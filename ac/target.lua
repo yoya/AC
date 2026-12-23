@@ -20,9 +20,14 @@ local keyboard = require 'keyboard'
 local command = require 'command'
 local task = require 'task'
 
--- 掴めなかった回数。これだけ続いたらタゲを落として掴み直す
+-- 掴めなかった回数。FAIL_SEC 続いたらタゲを落として掴み直す
 local fail_count = 0
-local FAIL_MAX = 3
+local FAIL_SEC = 1
+
+-- FAIL_SEC にあたる回数。1 秒周期で 2 回、0.5 秒周期で 3 回
+local function fail_max()
+    return math.ceil(FAIL_SEC / control.period) + 1
+end
 
 -- 落とす度に書くとログが埋まるので、知らせるのは間引く
 local last_warn_time = 0
@@ -75,12 +80,12 @@ function M.want(mob)
     if control.debug then
 	local player = windower.ffxi.get_player()
 	io_chat.printf("ac/target.want: %s を掴めない (%d/%d) locked:%s valid_target:%s spawn_type:%s <t>:%s",
-		       mob.name, fail_count, FAIL_MAX,
+		       mob.name, fail_count, fail_max(),
 		       tostring(player ~= nil and player.target_locked),
 		       tostring(mob.valid_target), tostring(mob.spawn_type),
 		       t ~= nil and tostring(t.name) or "なし")
     end
-    if fail_count >= FAIL_MAX then
+    if fail_count >= fail_max() then
 	release(mob, t)
     end
     return false
