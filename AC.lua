@@ -474,6 +474,10 @@ local function tick_stat_reset()
     last_tick_start = nil
 end
 
+-- tick が control.period より長くかかっても、次の tick までに空ける秒。
+-- 送ったキーやターゲットの変更が反映される前に、古い状態で動かないため
+local TICK_MIN_WAIT_SEC = 0.1
+
 function tick()
     local c0 = os.clock()
     if last_tick_start ~= nil then
@@ -1733,8 +1737,12 @@ windower.register_event('load', function()
     -- まで沈黙していた (pcall は yield をまたげないので包めなかった)
     coroutine.schedule(function()
 	while true do
+	    -- 開始から次の開始までを control.period にする。tick がそれより
+	    -- 長くかかったら、溜まった分は取り戻さず次の 1 回だけをすぐ始める
+	    local started = os.clock()
 	    runner.run_protected("tick", tick)
-	    runner.wait(control.period)
+	    runner.wait(math.max(TICK_MIN_WAIT_SEC,
+				 started + control.period - os.clock()))
 	end
     end, 0)
 end)
