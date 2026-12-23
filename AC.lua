@@ -510,6 +510,7 @@ function tick_serial()
 	return
     end
     timed("warp_handler", zone_change.warp_handler_tick)
+    role_Follower.tick_trail(me)  -- フォロワーがたどる、リーダーの足跡
     -- 売却などの UI 操作がレーンで走っている間は、体を動かす処理をしない。
     -- 以前はそれらが tick の中で回り、tick ごと止まっていたのと同じ状態。
     -- warp_handler_tick は座標の跳びを追い続ける必要があるので、この手前

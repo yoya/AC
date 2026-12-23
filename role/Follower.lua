@@ -73,15 +73,13 @@ roll_follow_dist()
 -- リーダーの足跡。今いる所へ直進すると曲がり角で壁に引っかかるので、通った
 -- 位置を覚えておいて順にたどる。古い順。リーダーが止まっている間は足さない
 -- (足すと、同じ位置で埋まって曲がり角の足跡が消える)
-local TRAIL_SEC = 0.5       -- 記録する間隔
-local TRAIL_MAX = 6         -- 覚える数 (0.5 秒 x 6 = 走っている 3 秒分)
+local TRAIL_MAX = 20        -- 覚える数 (tick ごとに 1 つ = 走っている約 20 秒分)
 local TRAIL_MOVE_MIN = 0.5  -- 前の足跡からこれだけ動いたら足す
 local TRAIL_JUMP = 15       -- 一度にこれより動いたらワープ等なので、前のは捨てる
 local TRAIL_REACH = 1       -- 足跡に着いたとみなす距離
 local TRAIL_DIRECT = 3      -- リーダーがこれより近ければ、足跡を使わず直接向かう
 local trail = {}
 local trail_last = nil      -- 最後に記録した位置。trail から消えた後も覚えておく
-local trail_at = 0
 
 -- 直前の追従で向かった先。足跡の点か "goal" (リーダー)
 local last_aim = nil
@@ -117,20 +115,28 @@ local function record_trail(leader)
     end
 end
 
--- 追い始める時、一番近い足跡より古いものを捨てる。それも通り過ぎていれば
--- 次の足跡から始める (来た道を戻らない)
+-- リーダーの足跡を積む。戦闘中なども途切れないよう、AC.lua が毎 tick 呼ぶ
+function M.tick_trail(me)
+    local leader = ac_party.leader_mob()
+    if leader ~= nil and leader.x ~= nil and leader.id ~= me.id then
+        record_trail(leader)
+    end
+end
+
+-- 追い始める時、どの足跡から始めるかを決め、それより古いものを捨てる。
+-- 一番近い足跡は自分の後ろにあって、リーダーから遠ざかることがあるので、
+-- 近い 2 つのうち新しい方 (足跡の並びでリーダーに近い方) にする
 local function begin_trail(me)
-    local best = 1
-    for i = 2, #trail do
-        if distance2d(me, trail[i]) < distance2d(me, trail[best]) then
-            best = i
+    local first, second = nil, nil  -- 一番近い足跡と、次に近い足跡の番号
+    for i = 1, #trail do
+        local d = distance2d(me, trail[i])
+        if first == nil or d < distance2d(me, trail[first]) then
+            first, second = i, first
+        elseif second == nil or d < distance2d(me, trail[second]) then
+            second = i
         end
     end
-    if trail[best + 1] ~= nil and
-        distance2d(me, trail[best + 1]) <= distance2d(trail[best], trail[best + 1]) then
-        best = best + 1
-    end
-    for _ = 1, best - 1 do
+    for _ = 1, math.max(first or 1, second or 1) - 1 do
         table.remove(trail, 1)
     end
 end
@@ -342,12 +348,11 @@ local follow_lost_leader = function(me_pos)
     keep_steering()
 end
 
--- 毎フレーム呼ばれる。リーダーの足跡を記録し、追従中は tick の合間も向きを
--- 直す。tick は 1 秒ほど空くので、向きを固定したままだと曲がり角で外れる
+-- 毎フレーム呼ばれる。追従中は tick の合間も向きを直す。
+-- tick は 1 秒ほど空くので、向きを固定したままだと曲がり角で外れる
 windower.register_event('prerender', function()
     local now = os.clock()
-    local steering = steer_until ~= nil and now - steer_at >= FOLLOW_STEP_SEC
-    if now - trail_at < TRAIL_SEC and not steering then
+    if steer_until == nil or now - steer_at < FOLLOW_STEP_SEC then
         return
     end
     local me = windower.ffxi.get_mob_by_target("me")
@@ -357,15 +362,6 @@ windower.register_event('prerender', function()
     local leader = ac_party.leader_mob()
     if leader ~= nil and (leader.x == nil or leader.id == me.id) then
         leader = nil
-    end
-    if now - trail_at >= TRAIL_SEC then
-        trail_at = now
-        if leader ~= nil then
-            record_trail(leader)
-        end
-    end
-    if not steering then
-        return
     end
     steer_at = now
     local player = windower.ffxi.get_player()
