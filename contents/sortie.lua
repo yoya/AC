@@ -56,6 +56,10 @@ local CALM_SEC = 10          -- 誰も敵に殴られていない秒数
 local CHEST_RUN_SEC = 15     -- Chest まで走る上限
 local CHEST_TOUCH_DIST = 3   -- ここまで近づいてから触る
 local CHEST_REACH_DIST = 6   -- 走っても、これより遠ければ触らない
+local TOUCH_TRIES = 3        -- 開かない時に押し直す回数の上限
+local ACTION_WAIT_SEC = 8    -- 触る前に、詠唱や WS が終わるのを待つ上限
+local OPEN_WAIT_SEC = 3      -- 触ってから、開いたと分かるまで待つ上限
+local CHEST_POINT_MIN = 100  -- 箱のガリモーフリーはこれ以上 (雑魚は 30 台)
 local chest_tried = {}       -- 触りに行った箱の id。1つにつき1回だけ
 local touched_names = {}     -- 実際に触った箱の名前
 
@@ -64,6 +68,16 @@ windower.register_event('zone change', function()
     chest_tried = {}
     touched_names = {}
     noticed = {}
+end)
+
+-- 箱のものとみられるガリモーフリーを最後に得た時刻 (os.clock)。PT の誰が
+-- 開けても全員に入るので、箱が開いた印に使う
+local chest_point_at = nil
+require('incoming/text').add_listener("ガリモーフリーを", function(text)
+    local point = tonumber(string.match(text, "ガリモーフリーを(%d+)得た"))
+    if point ~= nil and point >= CHEST_POINT_MIN then
+	chest_point_at = os.clock()
+    end
 end)
 
 -- 自分と PT メンバーの誰も、CALM_SEC 秒以内に敵に殴られていない
@@ -121,6 +135,41 @@ local function run_near(get_pos, dist)
     return arrived
 end
 
+-- 目の前の箱を、開くまで触る。開いたら true。
+-- 詠唱中に触っても開かない (2026-12-23 のログ。ファランクスII と重なった) ので、
+-- 今の動作が終わるのを待ち、触っている間は次の魔法やアビを送らせない
+local function open_chest(chest_mob, name)
+    local runner = require 'runner'
+    local task = require 'task'
+    local ac_move = require 'ac/move'
+    local io_chat = require 'io/chat'
+    local started = os.clock()
+    local status = chest_mob().status
+    local function opened()
+	local m = chest_mob()
+	return m == nil or m.status ~= status or
+	    (chest_point_at ~= nil and chest_point_at >= started)
+    end
+    for i = 1, TOUCH_TRIES do
+	task.defer(ACTION_WAIT_SEC + 1)
+	runner.wait_until(function() return not task.busy() end, ACTION_WAIT_SEC, 0.2)
+	if opened() then
+	    return true
+	end
+	if not ac_move.auto or ac_move.fighting() then
+	    return false
+	end
+	task.hold(OPEN_WAIT_SEC)  -- role/Healer のケアルも止める
+	ac_move.action_touch(name)
+	runner.wait_until(opened, OPEN_WAIT_SEC, 0.2)
+	if opened() then
+	    return true
+	end
+	io_chat.warnf("sortie: %s が開かない (%d/%d)", name, i, TOUCH_TRIES)
+    end
+    return false
+end
+
 -- 箱まで走って触り、元の場所へ戻る。レーンの中で ac_move.auto を true に
 -- して呼ぶ (action_touch は auto の間だけ標的を合わせ続ける)
 local function touch_chest(chest)
@@ -143,7 +192,6 @@ local function touch_chest(chest)
     if not ac_move.auto or ac_move.fighting() then
 	return  -- 絡まれた。chest_tried に入れず、戦闘の後でまた来る
     end
-    chest_tried[chest.id] = true
     me = windower.ffxi.get_mob_by_target("me")
     local m = chest_mob()
     if m == nil then
@@ -151,14 +199,18 @@ local function touch_chest(chest)
     elseif me == nil or ac_pos.distance(m, me) > CHEST_REACH_DIST then
 	io_chat.warnf("sortie: %s に近づけないので触らない", chest.name)
     else
-	if ac_move.action_touch(chest.name) then
-	    touched_names[chest.name] = true
+	if open_chest(chest_mob, chest.name) then
+	    io_chat.infof("sortie: %s が開いた", chest.name)
+	elseif not ac_move.auto or ac_move.fighting() then
+	    return  -- 触る前に絡まれたか止められた。後でまた来る
 	end
+	touched_names[chest.name] = true
 	runner.wait_until(function()
 	    local p = windower.ffxi.get_player()
 	    return p ~= nil and p.status ~= pstatus.EVENT
 	end, CHEST_RUN_SEC, 0.5)
     end
+    chest_tried[chest.id] = true
     -- 箱は通路の脇にあることがある。壁に引っかからないよう来た道を戻る
     run_near(function() return home end, 1)
 end
