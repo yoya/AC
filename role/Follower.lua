@@ -70,6 +70,113 @@ local roll_follow_dist = function(zone)
 end
 roll_follow_dist()
 
+-- リーダーの足跡。今いる所へ直進すると曲がり角で壁に引っかかるので、通った
+-- 位置を覚えておいて順にたどる。古い順。リーダーが止まっている間は足さない
+-- (足すと、同じ位置で埋まって曲がり角の足跡が消える)
+local TRAIL_SEC = 0.5       -- 記録する間隔
+local TRAIL_MAX = 6         -- 覚える数 (0.5 秒 x 6 = 走っている 3 秒分)
+local TRAIL_MOVE_MIN = 0.5  -- 前の足跡からこれだけ動いたら足す
+local TRAIL_JUMP = 15       -- 一度にこれより動いたらワープ等なので、前のは捨てる
+local TRAIL_REACH = 1       -- 足跡に着いたとみなす距離
+local TRAIL_DIRECT = 3      -- リーダーがこれより近ければ、足跡を使わず直接向かう
+local trail = {}
+local trail_last = nil      -- 最後に記録した位置。trail から消えた後も覚えておく
+local trail_at = 0
+
+-- 直前の追従で向かった先。足跡の点か "goal" (リーダー)
+local last_aim = nil
+
+-- tick が終わってから次の tick まで、向きを直しながら走り続ける期限。
+-- 走っていなければ nil
+local steer_until = nil
+local steer_at = 0
+
+local function distance2d(a, b)
+    return math.sqrt((a.x - b.x)^2 + (a.y - b.y)^2)
+end
+
+local function clear_trail()
+    trail = {}
+    trail_last = nil
+end
+
+local function record_trail(leader)
+    if trail_last ~= nil then
+        local moved = distance2d(leader, trail_last)
+        if moved < TRAIL_MOVE_MIN then
+            return
+        end
+        if moved > TRAIL_JUMP then
+            trail = {}
+        end
+    end
+    trail_last = {x = leader.x, y = leader.y}
+    table.insert(trail, trail_last)
+    if #trail > TRAIL_MAX then
+        table.remove(trail, 1)
+    end
+end
+
+-- 追い始める時、一番近い足跡より古いものを捨てる。それも通り過ぎていれば
+-- 次の足跡から始める (来た道を戻らない)
+local function begin_trail(me)
+    local best = 1
+    for i = 2, #trail do
+        if distance2d(me, trail[i]) < distance2d(me, trail[best]) then
+            best = i
+        end
+    end
+    if trail[best + 1] ~= nil and
+        distance2d(me, trail[best + 1]) <= distance2d(trail[best], trail[best + 1]) then
+        best = best + 1
+    end
+    for _ = 1, best - 1 do
+        table.remove(trail, 1)
+    end
+end
+
+-- 次に向かう所。足跡があればその先頭、無ければ goal
+local function next_aim(me, goal)
+    if distance2d(me, goal) <= TRAIL_DIRECT then
+        trail = {}
+    end
+    while trail[1] ~= nil and distance2d(me, trail[1]) <= TRAIL_REACH do
+        table.remove(trail, 1)
+    end
+    if trail[1] ~= nil then
+        return trail[1], trail[1]
+    end
+    return goal, "goal"
+end
+
+-- 足跡をたどって goal へ 1 歩分走る。もう走らなくてよければ true。
+-- run は走らせる関数 (tick の中では ac_move.want_run)
+local function follow_step(me, goal, run)
+    local aim, key = next_aim(me, goal)
+    local dx, dy = aim.x - me.x, aim.y - me.y
+    if last_run_vec ~= nil and last_aim == key and
+        utils.vector.CosineSimilarity(last_run_vec, {x=dx, y=dy}) < 0 then
+        -- 前に走った向きの逆を向いた = 追い越している。ここで走ると
+        -- 追い越し直して往復になるので、着いたものとする
+        if key == "goal" then
+            return true
+        end
+        table.remove(trail, 1)
+        aim, key = next_aim(me, goal)
+        dx, dy = aim.x - me.x, aim.y - me.y
+    end
+    turn_to_pos(me.x, me.y, aim.x, aim.y)
+    run(dx, dy)
+    last_run_vec = {x = dx, y = dy}
+    last_aim = key
+    return false
+end
+
+-- 次の tick まで、向きを直しながら走り続けてよい
+local function keep_steering()
+    steer_until = os.clock() + control.period + 0.5
+end
+
 -- ワープギミックに寄る距離。これより遠い target は、ゾーンをまたいで
 -- 別の mob を指した target_index とみなし、追わない
 local WARP_GIMMICK_RANGE = 30
@@ -161,6 +268,7 @@ local follow_leader = function(me_pos, leader, engaged)
     if not was_far then
         -- 追従を始める時だけ。毎 tick 送ると視点が動きっぱなしになる
         turn_to_front()
+        begin_trail(me_pos)
     end
     local arrived = false
     for _ = 1, FOLLOW_STEP_NUM do
@@ -177,16 +285,10 @@ local follow_leader = function(me_pos, leader, engaged)
             arrived = true
             break
         end
-        if last_run_vec ~= nil and
-            utils.vector.CosineSimilarity(last_run_vec, {x=dx, y=dy}) < 0 then
-            -- 前に走った向きの逆を向いた = リーダーを追い越している。ここで
-            -- 走ると追い越し直して往復になるので、着いたものとして止める
+        if follow_step(me, mob, ac_move.want_run) then
             arrived = true
             break
         end
-        turn_to_pos(me.x, me.y, mob.x, mob.y)
-        ac_move.want_run(dx, dy)
-        last_run_vec = {x = dx, y = dy}
         -- 残り距離のぶんだけ走る。まるごと走ると stop_dist を踏み越える
         runner.wait(math.min(FOLLOW_STEP_SEC, (dist - stop_dist) / RUN_SPEED))
     end
@@ -202,6 +304,7 @@ local follow_leader = function(me_pos, leader, engaged)
         dx = mob.x - me.x
         dy = mob.y - me.y
         if math.sqrt(dx*dx + dy*dy) > stop_dist then
+            keep_steering()
             return true  -- まだ遠いので今 tick は追従だけ
         end
     end
@@ -213,7 +316,7 @@ local follow_leader = function(me_pos, leader, engaged)
 end
 
 -- リーダーが描画範囲外に出ると mob を引けない。そこで止まると永久に
--- 置いていかれるので、最後に見えた位置まで走って拾い直しを狙う。
+-- 置いていかれるので、足跡をたどって最後に見えた位置まで走り、拾い直しを狙う。
 local follow_lost_leader = function(me_pos)
     if last_leader_pos == nil or me_pos.x == nil then
         return
@@ -228,10 +331,60 @@ local follow_lost_leader = function(me_pos)
         ac_move.want_stop()
         return
     end
-    turn_to_pos(me_pos.x, me_pos.y, last_leader_pos.x, last_leader_pos.y)
-    ac_move.want_run(dx, dy)
-    last_run_vec = {x = dx, y = dy}
+    if last_run_vec == nil then
+        begin_trail(me_pos)
+    end
+    if follow_step(me_pos, last_leader_pos, ac_move.want_run) then
+        ac_move.want_stop()  -- 追い越した。次の tick で向き直す
+        last_run_vec = nil
+        return
+    end
+    keep_steering()
 end
+
+-- 毎フレーム呼ばれる。リーダーの足跡を記録し、追従中は tick の合間も向きを
+-- 直す。tick は 1 秒ほど空くので、向きを固定したままだと曲がり角で外れる
+windower.register_event('prerender', function()
+    local now = os.clock()
+    local steering = steer_until ~= nil and now - steer_at >= FOLLOW_STEP_SEC
+    if now - trail_at < TRAIL_SEC and not steering then
+        return
+    end
+    local me = windower.ffxi.get_mob_by_target("me")
+    if me == nil or me.x == nil then
+        return  -- ログアウト中やエリアチェンジ中
+    end
+    local leader = ac_party.leader_mob()
+    if leader ~= nil and (leader.x == nil or leader.id == me.id) then
+        leader = nil
+    end
+    if now - trail_at >= TRAIL_SEC then
+        trail_at = now
+        if leader ~= nil then
+            record_trail(leader)
+        end
+    end
+    if not steering then
+        return
+    end
+    steer_at = now
+    local player = windower.ffxi.get_player()
+    if now > steer_until or player == nil or player.status ~= pstatus.IDLE or
+        ac_move.auto or runner.exclusive() then
+        steer_until = nil  -- 他の処理が体を動かす。後始末は tick に任せる
+        return
+    end
+    local goal = leader or last_leader_pos
+    -- 走る・止まるの意図 (want_run / want_stop) は tick ごとのものなので、
+    -- ここでは変えずに直接走らせる
+    if goal == nil or distance2d(me, goal) <= stop_dist or
+        follow_step(me, goal, windower.ffxi.run) then
+        windower.ffxi.run(false)
+        steer_until = nil
+        is_far = false
+        last_run_vec = nil
+    end
+end)
 
 -- 装備レベル的に戦闘に参加してよいか
 local can_join_battle = function(player, leader)
@@ -466,6 +619,8 @@ end
 -- 違うので決め直す。zone は移動先 (省略すると今のゾーン)
 function M.reset_move(zone)
     roll_follow_dist(zone)
+    clear_trail()
+    steer_until = nil
     is_far = false
     last_leader_pos = nil
     lost_leader_deadline = 0
@@ -484,6 +639,7 @@ function M.tick_idle(player, me)
     if not player then
         return
     end
+    steer_until = nil  -- ここからは tick が走らせる
     stow_crystals()
     local me_pos = {}
     get_mob_position(me_pos, "me")
