@@ -112,14 +112,18 @@ local MSG_RESIST = { [75] = true, [85] = true, [283] = true, [284] = true }
 local SLEEP_RESISTANT_NAMES = {
     "Demisang",  -- ソーティのフォモル
 }
--- 続けてこの回数レジストされた名前も、寝ない敵とみなす
+-- 続けてこの回数レジストされた敵は、しばらく寝かせない。同じ名前の敵が何匹も
+-- いる所で全部を諦めないよう、名前でなく 1 匹ずつ数える
 local SLEEP_RESIST_MAX = 3
+local SLEEP_RESIST_SEC = 60  -- 最後のレジストからこの秒が過ぎたら、また試す
 local FOUGHT_SEC = 8       -- PT が最後に殴ってから、戦っているとみなす秒
 local SLEEP_CAST_SEC = 5   -- 詠唱開始から着弾までの上限
 
 local slept = {}          -- 敵の id => 睡眠が切れる時刻 (os.clock)
 local fought_at = {}      -- 敵の id => PT が最後に殴った時刻
-local resist_count = {}   -- 敵の名前 => 続けてレジストされた回数
+local resisted = {}       -- 敵の id => { count=続けてレジストされた回数, at=時刻 }
+local immune_names = {}   -- 完全にレジストした敵の名前
+local sleepable_names = {}  -- 一度でも寝た敵の名前
 local sleep_cast_at = nil -- PT の誰かが寝かせる魔法を唱え始めた時刻
 
 -- PT が敵を殴った (通常攻撃・遠隔・WS)
@@ -172,14 +176,23 @@ function M.on_party_sleep(spell_id, enemy_id, message, status, duration)
     local name = mob ~= nil and mob.name or nil
     if MSG_LANDED[message] and SLEEP_STATUS[status] then
 	slept[enemy_id] = now + duration
+	resisted[enemy_id] = nil
 	if name ~= nil then
-	    resist_count[name] = nil
+	    sleepable_names[name] = true
+	    immune_names[name] = nil
 	end
-    elseif name ~= nil and MSG_IMMUNE[message] then
-	resist_count[name] = SLEEP_RESIST_MAX
-    elseif name ~= nil and MSG_RESIST[message] and
+    elseif name ~= nil and MSG_IMMUNE[message] and not sleepable_names[name] then
+	immune_names[name] = true
+    elseif (MSG_IMMUNE[message] or MSG_RESIST[message]) and
 	(slept[enemy_id] or 0) <= now then  -- もう寝ている敵に効かないのは耐性でない
-	resist_count[name] = (resist_count[name] or 0) + 1
+	local r = resisted[enemy_id]
+	local count = r ~= nil and now - r.at <= SLEEP_RESIST_SEC and r.count or 0
+	resisted[enemy_id] = { count = count + 1, at = now }
+    end
+    if require('control').debug then
+	require('io/chat').printf("寝かせた結果: %s (%s) message:%s 続けてレジスト:%d",
+	    tostring(name), tostring(enemy_id), tostring(message),
+	    resisted[enemy_id] ~= nil and resisted[enemy_id].count or 0)
     end
 end
 
@@ -196,13 +209,18 @@ function M.on_status_off(enemy_id, status)
 end
 
 -- 寝かせようとしない敵か
-function M.sleep_resistant(name)
+function M.sleep_resistant(mob)
     for _, n in ipairs(SLEEP_RESISTANT_NAMES) do
-	if string.find(name, n, 1, true) then
+	if string.find(mob.name, n, 1, true) then
 	    return true
 	end
     end
-    return (resist_count[name] or 0) >= SLEEP_RESIST_MAX
+    if immune_names[mob.name] then
+	return true
+    end
+    local r = resisted[mob.id]
+    return r ~= nil and r.count >= SLEEP_RESIST_MAX and
+	os.clock() - r.at <= SLEEP_RESIST_SEC
 end
 
 -- 追ってきているだけで、まだ殴ってこない敵。走っていると追いつかれず、攻撃の

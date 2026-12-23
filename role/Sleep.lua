@@ -105,7 +105,7 @@ function M.decide(player)
     for _, e in ipairs(enemies) do
 	if role.is_fought(e.mob.id) then
 	    fought = true
-	elseif not e.asleep and not role.sleep_resistant(e.mob.name) then
+	elseif not e.asleep and not role.sleep_resistant(e.mob) then
 	    table.insert(targets, e.mob)
 	end
     end
