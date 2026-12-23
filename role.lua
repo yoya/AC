@@ -476,6 +476,29 @@ local function has_any(player, member, ids)
     return false
 end
 
+local WEIGHT_STATUS = { 12, 567 }
+
+-- 同じゾーンで生きている、ヘヴィのメンバー (自分を含む。フェイスは除く)。
+-- { { slot="p0"〜"p5", name=, mob= (見えなければ nil) }, ... }
+function M.weighted_members()
+    local party = windower.ffxi.get_party()
+    local player = windower.ffxi.get_player()
+    local found = {}
+    if party == nil or party.p0 == nil or player == nil then
+	return found
+    end
+    for i = 0, 5 do
+	local slot = "p"..i
+	local m = party[slot]
+	if m ~= nil and m.zone == party.p0.zone and (m.hpp or 0) > 0 and
+	    not (m.mob ~= nil and m.mob.is_npc) and
+	    has_any(player, i > 0 and m or nil, WEIGHT_STATUS) then
+	    table.insert(found, { slot = slot, name = m.name, mob = m.mob })
+	end
+    end
+    return found
+end
+
 -- 状態異常を治す魔法と、治す status id
 local STATUS_CURES = {
     { "ストナ", { 7 } },               -- 石化

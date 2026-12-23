@@ -176,6 +176,8 @@ M.battle_paused = false
 local BATTLE_RESUME_SEC = 2
 -- 1 回の戦闘を待つ上限
 local BATTLE_MAX_SEC = 600
+-- ヘヴィが治るのを待つ上限。治った知らせを取りこぼしても止まり続けないため
+local WEIGHT_MAX_SEC = 180
 
 local function engaged()
     local p = windower.ffxi.get_player()
@@ -213,6 +215,25 @@ local function fighting()
 end
 M.fighting = fighting
 
+-- ヘヴィのメンバーがいれば、治るまで待つ。足が遅いまま走り出すと、その人が
+-- 置いていかれる。治すのは role/Weight。敵に絡まれたら待つのをやめる
+local function wait_weight_over()
+    local weighted = role.weighted_members()
+    if #weighted == 0 then
+	return
+    end
+    local names = {}
+    for _, w in ipairs(weighted) do
+	table.insert(names, w.name)
+    end
+    io_chat.infof("move: ヘヴィが治るのを待つ (%s)", table.concat(names, ", "))
+    if not runner.wait_until(function()
+	    return not M.auto or fighting() or #role.weighted_members() == 0
+	end, WEIGHT_MAX_SEC, 0.5) then
+	io_chat.warnf("move: %d 秒待ってもヘヴィが治らないので進む", WEIGHT_MAX_SEC)
+    end
+end
+
 -- 移動中に自分か PT の誰かが交戦したり殴られたりしたら、走るのをやめて
 -- 戦闘に任せ、全員の交戦が終わってから移動を続ける。自分が交戦していない
 -- 間は、AC.lua の tick (battle.move_fight_tick) がその敵と交戦しに行く。
@@ -235,6 +256,9 @@ local function wait_battle_over()
 			  BATTLE_MAX_SEC, 0.5)
 	if M.auto then
 	    runner.wait(BATTLE_RESUME_SEC)  -- 続けて絡まれたら、また待つ
+	end
+	if M.auto and not fighting() then
+	    wait_weight_over()
 	end
 	if M.auto and not fighting() and contents.type == contents.Sortie then
 	    M.battle_paused = false  -- 箱へ走る間は移動中と同じ扱い
